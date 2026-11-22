@@ -1,0 +1,142 @@
+
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PIXEL PETS</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/main.js" defer></script>
+</head>
+<body>
+    <header class="header">
+        <a href="/" class="logo">PIXEL PETS<span>♡</span></a>
+
+        <nav class="navigation">
+            <button class="nav-button active" id="adoptNav">
+                알 만나기
+            </button>
+            <button class="nav-button" id="myPetNav">
+                내 펫
+            </button>
+        </nav>
+
+        <p class="header-subtitle">작고 소중한 나만의 친구</p>
+    </header>
+
+    <main class="main">
+
+        <!-- 알 입양 화면 -->
+        <section id="adoptionSection">
+            <section class="welcome">
+                <span class="welcome-label">
+                    WELCOME TO MY LITTLE WORLD
+                </span>
+
+                <h1>나만의 작은 친구를<br>만나러 가볼까요?</h1>
+
+                <p>
+                    귀여운 펫을 만나고, 함께 성장하며
+                    특별한 추억을 만들어 보세요.
+                </p>
+            </section>
+
+            <section class="pet-section">
+                <div class="section-heading">
+                    <div>
+                        <span class="section-label">YOUR NEW FRIEND</span>
+                        <h2>어떤 친구를 만나고 싶나요?</h2>
+                    </div>
+
+                    <span class="pet-count" id="petCount">
+                        불러오는 중...
+                    </span>
+                </div>
+
+                <div class="pet-list" id="petList">
+                    <p class="loading-message">
+                        새로운 친구들을 만나러 가는 중...
+                    </p>
+                </div>
+
+                <p class="status-message" id="statusMessage"
+                   aria-live="polite"></p>
+            </section>
+        </section>
+
+        <!-- 내 펫 화면 -->
+        <section id="myPetSection" class="hidden">
+            <section class="welcome my-pet-welcome">
+                <span class="welcome-label">MY LITTLE FRIENDS</span>
+
+                <h1>나의 소중한 친구들</h1>
+
+                <p>
+                    함께 시간을 보내며 친구들을 성장시켜 보세요!
+                </p>
+            </section>
+
+            <section class="pet-section">
+                <div class="section-heading">
+                    <div>
+                        <span class="section-label">MY PET COLLECTION</span>
+                        <h2>내가 키우는 친구들</h2>
+                    </div>
+
+                    <span class="pet-count" id="myPetCount">
+                        불러오는 중...
+                    </span>
+                </div>
+
+                <!-- 펫 관리 영역 -->
+                <div class="pet-management">
+                    <button
+                        class="delete-mode-button"
+                        id="deleteModeButton"
+                        type="button"
+                    >
+                        <span>🗑</span> 펫 제거
+                    </button>
+
+                    <div class="delete-toolbar hidden" id="deleteToolbar">
+                        <span id="selectedPetCount">
+                            0마리 선택됨
+                        </span>
+
+                        <div class="delete-toolbar-buttons">
+                            <button
+                                class="cancel-delete-button"
+                                id="cancelDeleteButton"
+                                type="button"
+                            >
+                                취소
+                            </button>
+
+                            <button
+                                class="confirm-delete-button"
+                                id="deleteSelectedButton"
+                                type="button"
+                                disabled
+                            >
+                                선택한 펫 제거
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="my-pet-list" id="myPetList">
+                    <p class="loading-message">
+                        내 친구들을 불러오는 중...
+                    </p>
+                </div>
+            </section>
+        </section>
+
+    </main>
+
+    <footer class="footer">
+        <p>PIXEL PETS</p>
+        <span>Made with ♡ for your little friend</span>
+    </footer>
+</body>
+</html>

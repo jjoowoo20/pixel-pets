@@ -1,0 +1,575 @@
+
+@import url('https://fonts.googleapis.com/css2?family=Gowun+Dodum&family=Jua&display=swap');
+
+:root {
+    --background: #fffaf5;
+    --pink: #f8dce5;
+    --pink-dark: #e99bb5;
+    --purple: #8874bd;
+    --text: #554b61;
+    --muted: #a49aaa;
+    --white: #ffffff;
+    --border: #f0e5ed;
+}
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    background: var(--background);
+    color: var(--text);
+    font-family: 'Gowun Dodum', sans-serif;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 24px 8%;
+    background: rgba(255, 255, 255, 0.8);
+    border-bottom: 1px solid var(--border);
+}
+
+.logo {
+    color: var(--purple);
+    font-family: 'Jua', sans-serif;
+    font-size: 30px;
+    text-decoration: none;
+    letter-spacing: 1px;
+    white-space: nowrap;
+}
+
+.logo span {
+    margin-left: 5px;
+    color: var(--pink-dark);
+}
+
+.navigation {
+    display: flex;
+    gap: 10px;
+}
+
+.nav-button {
+    padding: 10px 18px;
+    background: transparent;
+    color: var(--muted);
+    border: none;
+    border-radius: 20px;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.nav-button.active {
+    background: #f8eaf2;
+    color: var(--purple);
+    font-weight: bold;
+}
+
+.header-subtitle {
+    color: var(--muted);
+    font-size: 14px;
+}
+
+.main {
+    width: min(1100px, 84%);
+    margin: 0 auto;
+}
+
+.hidden {
+    display: none;
+}
+
+.welcome {
+    padding: 90px 0 75px;
+}
+
+.welcome-label,
+.section-label {
+    color: var(--pink-dark);
+    font-family: 'Jua', sans-serif;
+    font-size: 13px;
+    letter-spacing: 2px;
+}
+
+.welcome h1 {
+    margin: 22px 0;
+    font-family: 'Jua', sans-serif;
+    font-size: clamp(38px, 5vw, 62px);
+    line-height: 1.4;
+    letter-spacing: -1px;
+}
+
+.welcome > p {
+    color: #93889a;
+    font-size: 17px;
+    line-height: 1.8;
+}
+
+.pet-section {
+    padding: 35px;
+    background: var(--white);
+    border: 1px solid var(--border);
+    border-radius: 28px;
+    box-shadow: 0 12px 40px rgba(115, 85, 125, 0.06);
+}
+
+.section-heading {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin-bottom: 28px;
+}
+
+.section-heading h2 {
+    margin: 10px 0 0;
+    font-family: 'Jua', sans-serif;
+    font-size: 28px;
+}
+
+.pet-count {
+    padding: 8px 14px;
+    background: #fff2f6;
+    color: #c77e9a;
+    border-radius: 20px;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.pet-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    gap: 18px;
+}
+
+.loading-message {
+    grid-column: 1 / -1;
+    padding: 35px 0;
+    color: var(--muted);
+    text-align: center;
+}
+
+.status-message {
+    min-height: 20px;
+    margin-top: 18px;
+    color: var(--muted);
+    font-size: 14px;
+}
+
+/* 알 카드 */
+
+.pet-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 22px 16px;
+    background: #fffafc;
+    border: 1px solid #f3e7ef;
+    border-radius: 22px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.pet-card:hover,
+.my-pet-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 10px 25px rgba(136, 116, 189, 0.12);
+}
+
+.pet-image {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 120px;
+    height: 120px;
+    margin-bottom: 16px;
+    overflow: hidden;
+    background: #f8edf6;
+    border-radius: 28px;
+}
+
+.pet-image img,
+.my-pet-image img {
+    width: 85%;
+    height: 85%;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+.pet-stage {
+    position: absolute;
+    right: 6px;
+    bottom: 6px;
+    padding: 4px 8px;
+    background: white;
+    color: #a38abb;
+    border-radius: 12px;
+    font-size: 11px;
+}
+
+.pet-info {
+    width: 100%;
+    text-align: center;
+}
+
+.pet-info h3,
+.my-pet-info h3 {
+    margin: 0 0 8px;
+    font-family: 'Jua', sans-serif;
+    font-size: 22px;
+}
+
+.pet-info p {
+    min-height: 42px;
+    margin: 0;
+    color: #a49aaa;
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.pet-select-button {
+    width: 100%;
+    margin-top: 18px;
+    padding: 11px;
+    background: #f4e9f8;
+    color: #8874bd;
+    border: none;
+    border-radius: 14px;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.pet-select-button:hover {
+    background: #ead9f2;
+}
+
+.pet-select-button:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+/* 내 펫 화면 */
+
+.my-pet-welcome {
+    padding-bottom: 55px;
+}
+
+.my-pet-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 20px;
+}
+
+.my-pet-card {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 22px;
+    background: #fffafc;
+    border: 1px solid #f3e7ef;
+    border-radius: 22px;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.my-pet-image {
+    position: relative;
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 125px;
+    height: 125px;
+    overflow: hidden;
+    background: #f8edf6;
+    border-radius: 25px;
+}
+
+.my-pet-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.my-pet-info h3 {
+    margin-bottom: 4px;
+}
+
+.species-name {
+    margin: 0 0 12px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.level-info {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 14px;
+    color: var(--purple);
+    font-family: 'Jua', sans-serif;
+    font-size: 13px;
+}
+
+.status-bar {
+    margin-top: 10px;
+}
+
+.status-label {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 5px;
+    color: #93889a;
+    font-size: 12px;
+}
+
+.bar-background {
+    height: 9px;
+    overflow: hidden;
+    background: #f0eaf2;
+    border-radius: 10px;
+}
+
+.hunger-bar {
+    height: 100%;
+    background: #f4a6a9;
+    border-radius: 10px;
+}
+
+.affection-bar {
+    height: 100%;
+    background: #b9a3e8;
+    border-radius: 10px;
+}
+
+/* 입양한 펫이 없을 때 */
+
+.empty-pet {
+    grid-column: 1 / -1;
+    padding: 50px 20px;
+    text-align: center;
+}
+
+.empty-pet h3 {
+    font-family: 'Jua', sans-serif;
+    font-size: 24px;
+}
+
+.empty-pet p {
+    color: var(--muted);
+}
+
+.go-adopt-button {
+    margin-top: 15px;
+    padding: 12px 25px;
+    background: #f4e9f8;
+    color: var(--purple);
+    border: none;
+    border-radius: 15px;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.footer {
+    padding: 45px 20px;
+    margin-top: 50px;
+    background: #f8eef5;
+    color: var(--purple);
+    text-align: center;
+}
+
+.footer p {
+    margin-bottom: 8px;
+    font-family: 'Jua', sans-serif;
+    font-size: 20px;
+}
+
+.footer span {
+    color: var(--muted);
+    font-size: 13px;
+}
+
+@media (max-width: 750px) {
+    .header {
+        flex-wrap: wrap;
+        padding: 20px 6%;
+    }
+
+    .logo {
+        font-size: 24px;
+    }
+
+    .header-subtitle {
+        display: none;
+    }
+
+    .navigation {
+        margin-left: auto;
+    }
+
+    .nav-button {
+        padding: 9px 12px;
+        font-size: 13px;
+    }
+
+    .main {
+        width: 90%;
+    }
+
+    .welcome {
+        padding: 60px 0 45px;
+    }
+
+    .welcome > p {
+        font-size: 15px;
+    }
+
+    .pet-section {
+        padding: 22px 18px;
+        border-radius: 22px;
+    }
+
+    .section-heading h2 {
+        font-size: 23px;
+    }
+
+    .my-pet-card {
+        gap: 12px;
+        padding: 15px;
+    }
+
+    .my-pet-image {
+        width: 100px;
+        height: 100px;
+    }
+}
+
+@media (max-width: 400px) {
+    .my-pet-card {
+        flex-direction: column;
+        text-align: center;
+    }
+
+    .my-pet-info {
+        width: 100%;
+    }
+}
+
+/* 펫 관리 영역 */
+.pet-management {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-bottom: 22px;
+}
+
+.delete-mode-button {
+    align-self: flex-end;
+    padding: 10px 18px;
+    background: #fff0f2;
+    color: #d47f91;
+    border: 1px solid #f3dce3;
+    border-radius: 14px;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    transition: background 0.2s ease;
+}
+
+.delete-mode-button:hover {
+    background: #fbe1e8;
+}
+
+.delete-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 15px 18px;
+    background: #fff6f8;
+    border: 1px solid #f3e1e8;
+    border-radius: 15px;
+    color: #a47c91;
+    font-size: 14px;
+}
+
+.delete-toolbar-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.cancel-delete-button,
+.confirm-delete-button {
+    padding: 9px 14px;
+    border: none;
+    border-radius: 11px;
+    font-family: inherit;
+    cursor: pointer;
+}
+
+.cancel-delete-button {
+    background: #f0eaf3;
+    color: #8874bd;
+}
+
+.confirm-delete-button {
+    background: #e99bb5;
+    color: white;
+}
+
+.confirm-delete-button:disabled {
+    background: #e8dce2;
+    color: #a99ba3;
+    cursor: not-allowed;
+}
+
+/* 펫 선택 체크박스 */
+.my-pet-card {
+    position: relative;
+}
+
+.pet-delete-select {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    margin-bottom: 12px;
+    color: #c77e9a;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.pet-delete-checkbox {
+    width: 17px;
+    height: 17px;
+    accent-color: #e99bb5;
+    cursor: pointer;
+}
+
+.my-pet-card.delete-mode {
+    border-color: #edc6d4;
+    background: #fff7fa;
+}
+
+.hidden {
+    display: none !important;
+}
+
+@media (max-width: 600px) {
+    .delete-toolbar {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .delete-toolbar-buttons {
+        width: 100%;
+    }
+
+    .delete-toolbar-buttons button {
+        flex: 1;
+    }
+}
+

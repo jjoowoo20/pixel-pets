@@ -1,0 +1,433 @@
+
+const petList = document.getElementById("petList");
+const petCount = document.getElementById("petCount");
+const statusMessage = document.getElementById("statusMessage");
+
+const adoptionSection = document.getElementById("adoptionSection");
+const myPetSection = document.getElementById("myPetSection");
+
+const adoptNav = document.getElementById("adoptNav");
+const myPetNav = document.getElementById("myPetNav");
+
+const myPetList = document.getElementById("myPetList");
+const myPetCount = document.getElementById("myPetCount");
+
+const deleteModeButton = document.getElementById("deleteModeButton");
+const deleteToolbar = document.getElementById("deleteToolbar");
+const selectedPetCount = document.getElementById("selectedPetCount");
+const cancelDeleteButton = document.getElementById("cancelDeleteButton");
+const deleteSelectedButton = document.getElementById("deleteSelectedButton");
+
+let deleteMode = false;
+let selectedPetIds = new Set();
+
+// HTML에 들어가는 문자열을 안전하게 처리
+function escapeHTML(value) {
+    return String(value).replace(/[&<>"']/g, character => ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;"
+    })[character]);
+}
+
+// 화면 전환
+function showSection(sectionName) {
+    if (sectionName === "adoption") {
+        adoptionSection.classList.remove("hidden");
+        myPetSection.classList.add("hidden");
+
+        adoptNav.classList.add("active");
+        myPetNav.classList.remove("active");
+    } else {
+        adoptionSection.classList.add("hidden");
+        myPetSection.classList.remove("hidden");
+
+        adoptNav.classList.remove("active");
+        myPetNav.classList.add("active");
+
+        loadMyPets();
+    }
+}
+
+// 알 종류를 데이터베이스에서 불러오기
+async function loadPetSpecies() {
+    try {
+        const response = await fetch("/api/pets/species");
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error("알 목록을 불러오지 못했습니다.");
+        }
+
+        const eggs = result.data.filter(
+            pet => Number(pet.growth_stage) === 0
+        );
+
+        petCount.textContent = `총 ${eggs.length}종`;
+
+        if (eggs.length === 0) {
+            petList.innerHTML = `
+                <p class="loading-message">
+                    아직 만날 수 있는 알이 없어요.
+                </p>
+            `;
+            return;
+        }
+
+        petList.innerHTML = eggs.map(egg => `
+            <article class="pet-card">
+                <div class="pet-image">
+                    <img
+                        src="${escapeHTML(egg.image_path || "")}"
+                        alt="${escapeHTML(egg.species_name)}"
+                    >
+                    <span class="pet-stage">알</span>
+                </div>
+
+                <div class="pet-info">
+                    <h3>${escapeHTML(egg.species_name)}</h3>
+                    <p>
+                        어떤 친구가 태어날까요?<br>
+                        나만의 알을 입양해 보세요!
+                    </p>
+                </div>
+
+                <button
+                    class="pet-select-button"
+                    type="button"
+                    data-species-id="${Number(egg.species_id)}"
+                    data-species-name="${escapeHTML(egg.species_name)}"
+                >
+                    만나기
+                </button>
+            </article>
+        `).join("");
+
+        statusMessage.textContent =
+            "마음에 드는 알을 선택해 보세요!";
+
+    } catch (error) {
+        console.error("알 목록 조회 오류:", error);
+
+        petCount.textContent = "불러오기 실패";
+
+        petList.innerHTML = `
+            <p class="loading-message">
+                알을 불러오지 못했어요.<br>
+                잠시 후 다시 시도해 주세요.
+            </p>
+        `;
+    }
+}
+
+// 내 펫 목록 조회
+async function loadMyPets() {
+    try {
+        myPetCount.textContent = "불러오는 중...";
+
+        const response = await fetch("/api/pets/my");
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error("내 펫 정보를 불러오지 못했습니다.");
+        }
+
+        myPetCount.textContent = `총 ${result.count}마리`;
+
+        if (result.data.length === 0) {
+            selectedPetIds.clear();
+            updateDeleteToolbar();
+
+            myPetList.innerHTML = `
+                <div class="empty-pet">
+                    <h3>아직 친구가 없어요!</h3>
+                    <p>알 만나기에서 새로운 친구를 입양해 보세요.</p>
+                    <button class="go-adopt-button" id="goAdoptButton">
+                        친구 만나러 가기
+                    </button>
+                </div>
+            `;
+            return;
+        }
+
+        myPetList.innerHTML = result.data.map(pet => `
+            <article class="my-pet-card ${deleteMode ? "delete-mode" : ""}">
+                ${deleteMode ? `
+                    <label class="pet-delete-select">
+                        <input
+                            type="checkbox"
+                            class="pet-delete-checkbox"
+                            data-pet-id="${Number(pet.pet_id)}"
+                            ${selectedPetIds.has(Number(pet.pet_id)) ? "checked" : ""}
+                        >
+                        <span>선택</span>
+                    </label>
+                ` : ""}
+
+                <div class="my-pet-image">
+                    <img
+                        src="${escapeHTML(pet.image_path || "")}"
+                        alt="${escapeHTML(pet.species_name)}"
+                    >
+                    <span class="pet-stage">
+                        ${Number(pet.growth_stage) === 0
+                            ? "알"
+                            : `성장 ${Number(pet.growth_stage)}단계`}
+                    </span>
+                </div>
+
+                <div class="my-pet-info">
+                    <h3>${escapeHTML(pet.pet_name)}</h3>
+                    <p class="species-name">
+                        ${escapeHTML(pet.species_name)}
+                    </p>
+
+                    <div class="level-info">
+                        <span>LEVEL ${Number(pet.level)}</span>
+                        <span>EXP ${Number(pet.exp)}</span>
+                    </div>
+
+                    <div class="status-bar">
+                        <div class="status-label">
+                            <span>배고픔</span>
+                            <span>${Number(pet.hunger)}%</span>
+                        </div>
+                        <div class="bar-background">
+                            <div class="hunger-bar"
+                                 style="width: ${Number(pet.hunger)}%">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="status-bar">
+                        <div class="status-label">
+                            <span>친밀도</span>
+                            <span>${Number(pet.affection)}%</span>
+                        </div>
+                        <div class="bar-background">
+                            <div class="affection-bar"
+                                 style="width: ${Number(pet.affection)}%">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </article>
+        `).join("");
+
+        updateDeleteToolbar();
+
+    } catch (error) {
+        console.error("내 펫 조회 오류:", error);
+
+        myPetCount.textContent = "조회 실패";
+
+        myPetList.innerHTML = `
+            <p class="loading-message">
+                내 친구들을 불러오지 못했어요.
+            </p>
+        `;
+    }
+}
+
+// 삭제 선택 상태 표시
+function updateDeleteToolbar() {
+    selectedPetCount.textContent =
+        `${selectedPetIds.size}마리 선택됨`;
+
+    deleteSelectedButton.disabled =
+        selectedPetIds.size === 0;
+}
+
+// 펫 제거 모드 시작
+deleteModeButton.addEventListener("click", () => {
+    deleteMode = true;
+    selectedPetIds.clear();
+
+    deleteModeButton.classList.add("hidden");
+    deleteToolbar.classList.remove("hidden");
+
+    loadMyPets();
+});
+
+// 펫 제거 취소
+cancelDeleteButton.addEventListener("click", () => {
+    deleteMode = false;
+    selectedPetIds.clear();
+
+    deleteModeButton.classList.remove("hidden");
+    deleteToolbar.classList.add("hidden");
+
+    loadMyPets();
+});
+
+// 제거할 펫 선택
+myPetList.addEventListener("change", event => {
+    const checkbox = event.target.closest(".pet-delete-checkbox");
+
+    if (!checkbox) {
+        return;
+    }
+
+    const petId = Number(checkbox.dataset.petId);
+
+    if (checkbox.checked) {
+        selectedPetIds.add(petId);
+    } else {
+        selectedPetIds.delete(petId);
+    }
+
+    updateDeleteToolbar();
+});
+
+// 선택한 펫 삭제
+deleteSelectedButton.addEventListener("click", async () => {
+    if (selectedPetIds.size === 0) {
+        alert("제거할 펫을 선택해 주세요.");
+        return;
+    }
+
+    const confirmed = confirm(
+        `선택한 ${selectedPetIds.size}마리를 정말 제거할까요?\n삭제한 펫은 복구할 수 없습니다.`
+    );
+
+    if (!confirmed) {
+        return;
+    }
+
+    try {
+        deleteSelectedButton.disabled = true;
+        deleteSelectedButton.textContent = "제거 중...";
+
+        const petIds = [...selectedPetIds];
+
+        for (const petId of petIds) {
+            const response = await fetch(`/api/pets/${petId}`, {
+                method: "DELETE"
+            });
+
+            const result = await response.json();
+
+            if (!response.ok || !result.success) {
+                throw new Error(
+                    result.message || "펫 제거에 실패했습니다."
+                );
+            }
+        }
+
+        alert(`${petIds.length}마리의 펫을 제거했습니다.`);
+
+        deleteMode = false;
+        selectedPetIds.clear();
+
+        deleteModeButton.classList.remove("hidden");
+        deleteToolbar.classList.add("hidden");
+
+        await loadMyPets();
+
+    } catch (error) {
+        console.error("펫 제거 오류:", error);
+
+        alert(error.message || "펫 제거 중 오류가 발생했습니다.");
+
+        await loadMyPets();
+
+    } finally {
+        deleteSelectedButton.textContent = "선택한 펫 제거";
+        updateDeleteToolbar();
+    }
+});
+
+// 알 만나기 메뉴 클릭
+adoptNav.addEventListener("click", () => {
+    showSection("adoption");
+});
+
+// 내 펫 메뉴 클릭
+myPetNav.addEventListener("click", () => {
+    showSection("myPet");
+});
+
+// 입양 화면 버튼 클릭
+petList.addEventListener("click", async event => {
+    const button = event.target.closest(".pet-select-button");
+
+    if (!button) {
+        return;
+    }
+
+    const speciesId = Number(button.dataset.speciesId);
+    const speciesName = button.dataset.speciesName;
+
+    const petName = prompt(
+        `${speciesName}의 이름을 지어 주세요!`
+    );
+
+    if (petName === null) {
+        return;
+    }
+
+    const trimmedName = petName.trim();
+
+    if (trimmedName.length === 0) {
+        alert("펫 이름을 입력해 주세요!");
+        return;
+    }
+
+    if (trimmedName.length > 30) {
+        alert("펫 이름은 30자 이내로 입력해 주세요.");
+        return;
+    }
+
+    try {
+        button.disabled = true;
+        button.textContent = "입양 중...";
+
+        const response = await fetch("/api/pets/adopt", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                species_id: speciesId,
+                pet_name: trimmedName
+            })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(
+                result.message || "입양에 실패했습니다."
+            );
+        }
+
+        alert(
+            `입양 성공!\n\n${result.data.species_name} ${result.data.pet_name}와(과)\n가족이 되었어요!`
+        );
+
+        showSection("myPet");
+
+    } catch (error) {
+        console.error("펫 입양 오류:", error);
+
+        alert(
+            error.message || "펫 입양 중 오류가 발생했습니다."
+        );
+
+    } finally {
+        button.disabled = false;
+        button.textContent = "만나기";
+    }
+});
+
+// 친구 만나기 버튼 클릭
+myPetList.addEventListener("click", event => {
+    if (event.target.id === "goAdoptButton") {
+        showSection("adoption");
+    }
+});
+
+// 첫 화면에서 알 목록 불러오기
+loadPetSpecies();
