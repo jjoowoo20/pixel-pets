@@ -394,10 +394,8 @@ async function carePet(petId, actionType, button) {
         const effect = document.createElement("span");
 
         effect.className = "care-effect";
-
-        effect.textContent = actionType === "feed"
-            ? "🍓 배고픔 -20 / EXP +10"
-            : "💗 친밀도 +10 / EXP +10";
+        // 서버에서 전달한 행동 및 성장 결과 표시
+        effect.textContent = result.message;
 
         image.parentElement.appendChild(effect);
 
