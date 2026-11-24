@@ -1,4 +1,3 @@
-
 const petList = document.getElementById("petList");
 const petCount = document.getElementById("petCount");
 const statusMessage = document.getElementById("statusMessage");
@@ -234,6 +233,22 @@ async function loadMyPets() {
                                 💗 놀아주기
                             </button>
                         </div>
+
+                        <div class="history-area">
+                            <button
+                                class="history-button"
+                                type="button"
+                                data-pet-id="${Number(pet.pet_id)}"
+                            >
+                                📖 활동 기록
+                            </button>
+
+                            <div
+                                class="history-list hidden"
+                                id="history-${Number(pet.pet_id)}"
+                                data-loaded="false"
+                            ></div>
+                        </div>
                     ` : ""}
                 </div>
             </article>
@@ -251,6 +266,114 @@ async function loadMyPets() {
                 내 친구들을 불러오지 못했어요.
             </p>
         `;
+    }
+}
+
+// 펫 활동 기록 조회 및 표시
+async function togglePetHistory(petId, button) {
+    const historyBox = document.getElementById(`history-${petId}`);
+
+    if (!historyBox) return;
+
+    // 이미 열려 있다면 닫기
+    if (!historyBox.classList.contains("hidden")) {
+        historyBox.classList.add("hidden");
+        button.textContent = "📖 활동 기록";
+        return;
+    }
+
+    // 기록 영역 열기
+    historyBox.classList.remove("hidden");
+    button.textContent = "닫기";
+
+    // 이미 불러온 기록이라면 다시 요청하지 않음
+    if (historyBox.dataset.loaded === "true") {
+        return;
+    }
+
+    historyBox.innerHTML = `
+        <p class="history-loading">
+            활동 기록을 불러오는 중...
+        </p>
+    `;
+
+    try {
+        const response = await fetch(`/api/pets/${petId}/history`);
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error("활동 기록을 불러오지 못했습니다.");
+        }
+
+        historyBox.dataset.loaded = "true";
+
+        if (result.data.length === 0) {
+            historyBox.innerHTML = `
+                <p class="history-empty">
+                    아직 활동 기록이 없어요.
+                </p>
+            `;
+            return;
+        }
+
+        const actionNames = {
+            feed: "🍓 밥 주기",
+            play: "💗 놀아주기",
+            hatch: "🐣 부화",
+            evolve: "✨ 진화"
+        };
+
+        historyBox.innerHTML = `
+            <h4>🐾 활동 기록</h4>
+
+            <div class="history-items">
+                ${result.data.map(action => {
+                    const actionName =
+                        actionNames[action.action_type] || "활동";
+
+                    const date = new Date(action.created_at);
+
+                    const formattedDate = date.toLocaleString("ko-KR", {
+                        month: "2-digit",
+                        day: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit"
+                    });
+
+                    return `
+                        <div class="history-item">
+                            <div class="history-item-info">
+                                <span class="history-action">
+                                    ${actionName}
+                                </span>
+
+                                <span class="history-date">
+                                    ${formattedDate}
+                                </span>
+                            </div>
+
+                            <span class="history-exp">
+                                ${Number(action.exp_gained) > 0
+                                    ? `+${Number(action.exp_gained)} EXP`
+                                    : "성장 기록"}
+                            </span>
+                        </div>
+                    `;
+                }).join("")}
+            </div>
+        `;
+
+    } catch (error) {
+        console.error("활동 기록 조회 오류:", error);
+
+        historyBox.innerHTML = `
+            <p class="history-error">
+                활동 기록을 불러오지 못했어요.
+                다시 버튼을 눌러 주세요.
+            </p>
+        `;
+
+        historyBox.dataset.loaded = "false";
     }
 }
 
@@ -394,7 +517,6 @@ async function carePet(petId, actionType, button) {
         const effect = document.createElement("span");
 
         effect.className = "care-effect";
-        // 서버에서 전달한 행동 및 성장 결과 표시
         effect.textContent = result.message;
 
         image.parentElement.appendChild(effect);
@@ -415,6 +537,17 @@ async function carePet(petId, actionType, button) {
 
 // 내 펫 화면 버튼 처리
 myPetList.addEventListener("click", event => {
+    // 활동 기록 버튼
+    const historyButton = event.target.closest(".history-button");
+
+    if (historyButton) {
+        const petId = Number(historyButton.dataset.petId);
+
+        togglePetHistory(petId, historyButton);
+        return;
+    }
+
+    // 펫 돌보기 버튼
     const careButton = event.target.closest(".care-button");
 
     if (careButton) {
@@ -425,6 +558,7 @@ myPetList.addEventListener("click", event => {
         return;
     }
 
+    // 친구 만나러 가기 버튼
     if (event.target.id === "goAdoptButton") {
         showSection("adoption");
     }

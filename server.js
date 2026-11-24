@@ -34,13 +34,16 @@ app.get("/api/health", (req, res) => {
 // MySQL 연결 확인
 app.get("/api/db-check", async (req, res) => {
     try {
-        const [rows] = await pool.query("SELECT 1 AS connected");
+        const [rows] = await pool.query(
+            "SELECT 1 AS connected"
+        );
 
         res.json({
             success: true,
             message: "MySQL 연결 성공!",
             data: rows[0]
         });
+
     } catch (error) {
         console.error("MySQL 연결 오류:", error.message);
 
@@ -64,6 +67,7 @@ app.get("/api/pets/species", async (req, res) => {
             success: true,
             data: rows
         });
+
     } catch (error) {
         console.error("펫 종류 조회 오류:", error.message);
 
@@ -103,6 +107,7 @@ app.get("/api/pets/my", async (req, res) => {
             count: rows.length,
             data: rows
         });
+
     } catch (error) {
         console.error("내 펫 조회 오류:", error.message);
 
@@ -117,6 +122,7 @@ app.get("/api/pets/my", async (req, res) => {
 app.post("/api/pets/adopt", async (req, res) => {
     try {
         const speciesId = Number(req.body.species_id);
+
         const petName = typeof req.body.pet_name === "string"
             ? req.body.pet_name.trim()
             : "";
@@ -170,6 +176,7 @@ app.post("/api/pets/adopt", async (req, res) => {
                 affection: 50
             }
         });
+
     } catch (error) {
         console.error("펫 입양 오류:", error.message);
 
@@ -264,7 +271,7 @@ app.post("/api/pets/:petId/action", async (req, res) => {
             [hunger, affection, exp, level, petId]
         );
 
-        // 행동 기록 저장
+        // 먹이 주기 / 놀아주기 기록 저장
         await connection.query(
             `INSERT INTO PetActions
              (pet_id, action_type, exp_gained)
@@ -283,7 +290,8 @@ app.post("/api/pets/:petId/action", async (req, res) => {
             const [actions] = await connection.query(
                 `SELECT COUNT(*) AS action_count
                  FROM PetActions
-                 WHERE pet_id = ?`,
+                 WHERE pet_id = ?
+                   AND action_type IN ('feed', 'play')`,
                 [petId]
             );
 
@@ -301,7 +309,9 @@ app.post("/api/pets/:petId/action", async (req, res) => {
                     );
 
                     if (nextSpecies.length > 0) {
-                        currentSpeciesId = Number(nextSpecies[0].species_id);
+                        currentSpeciesId = Number(
+                            nextSpecies[0].species_id
+                        );
 
                         await connection.query(
                             `UPDATE UserPets
@@ -311,9 +321,18 @@ app.post("/api/pets/:petId/action", async (req, res) => {
                         );
 
                         message = "축하해요! 알이 부화했어요! 🎉";
+
+                        // 부화 기록 저장
+                        await connection.query(
+                            `INSERT INTO PetActions
+                             (pet_id, action_type, exp_gained)
+                             VALUES (?, ?, ?)`,
+                            [petId, "hatch", 0]
+                        );
                     }
                 }
             }
+
         } else {
             // 일반 펫 진화 처리
             const [evolutionRules] = await connection.query(
@@ -344,6 +363,14 @@ app.post("/api/pets/:petId/action", async (req, res) => {
                 );
 
                 message = `${evolutionRules[0].species_name}(으)로 진화했어요! ✨`;
+
+                // 진화 기록 저장
+                await connection.query(
+                    `INSERT INTO PetActions
+                     (pet_id, action_type, exp_gained)
+                     VALUES (?, ?, ?)`,
+                    [petId, "evolve", 0]
+                );
             }
         }
 
@@ -367,6 +394,14 @@ app.post("/api/pets/:petId/action", async (req, res) => {
             [petId]
         );
 
+        // 전체 행동 기록 개수 조회
+        const [actionCountRows] = await connection.query(
+            `SELECT COUNT(*) AS action_count
+             FROM PetActions
+             WHERE pet_id = ?`,
+            [petId]
+        );
+
         await connection.commit();
         transactionStarted = false;
 
@@ -376,12 +411,7 @@ app.post("/api/pets/:petId/action", async (req, res) => {
             data: {
                 ...updatedPets[0],
                 action_count: Number(
-                    (await connection.query(
-                        `SELECT COUNT(*) AS action_count
-                         FROM PetActions
-                         WHERE pet_id = ?`,
-                        [petId]
-                    ))[0][0].action_count
+                    actionCountRows[0].action_count
                 )
             }
         });
@@ -397,10 +427,56 @@ app.post("/api/pets/:petId/action", async (req, res) => {
             success: false,
             message: "펫 행동 처리 중 오류가 발생했습니다."
         });
+
     } finally {
         if (connection) {
             connection.release();
         }
+    }
+});
+
+// 펫 활동 기록 조회
+app.get("/api/pets/:petId/history", async (req, res) => {
+    try {
+        const petId = Number(req.params.petId);
+
+        if (!Number.isInteger(petId) || petId < 1) {
+            return res.status(400).json({
+                success: false,
+                message: "올바른 펫을 선택해 주세요."
+            });
+        }
+
+        // 해당 사용자의 펫 활동 기록 조회
+        const [rows] = await pool.query(
+            `SELECT
+                pa.action_id,
+                pa.action_type,
+                pa.exp_gained,
+                pa.created_at
+             FROM PetActions pa
+             JOIN UserPets up
+                ON pa.pet_id = up.pet_id
+             WHERE up.pet_id = ?
+               AND up.user_id = ?
+             ORDER BY pa.created_at DESC, pa.action_id DESC
+             LIMIT 50`,
+            [petId, USER_ID]
+        );
+
+        res.json({
+            success: true,
+            count: rows.length,
+            data: rows
+        });
+
+    } catch (error) {
+        console.error("활동 기록 조회 오류:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "활동 기록을 불러오지 못했습니다."
+        });
     }
 });
 
@@ -474,6 +550,7 @@ app.delete("/api/pets/:petId", async (req, res) => {
             success: false,
             message: "펫 제거 중 오류가 발생했습니다."
         });
+
     } finally {
         if (connection) {
             connection.release();
@@ -481,6 +558,7 @@ app.delete("/api/pets/:petId", async (req, res) => {
     }
 });
 
+// 서버 실행
 app.listen(PORT, () => {
     console.log(`PIXEL PETS 서버 실행: http://localhost:${PORT}`);
 });
