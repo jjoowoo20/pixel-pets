@@ -636,6 +636,6 @@ petList.addEventListener("click", async event => {
         button.textContent = "만나기";
     }
 });
-
+ 
 // 첫 화면에서 알 목록 불러오기
 loadPetSpecies();
