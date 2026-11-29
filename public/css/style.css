@@ -851,3 +851,69 @@ button:focus-visible {
         gap: 10px;
     }
 }
+
+/* =========================================
+   코인 표시 디자인
+========================================= */
+
+.coin-display {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+
+    flex-shrink: 0;
+    padding: 9px 17px;
+    margin: 0;
+
+    background: #fff0cf;
+    border: 2px solid #f3d69b;
+    border-radius: 30px;
+
+    color: #9b6b28;
+    font-family: 'Jua', sans-serif;
+    font-size: 15px;
+
+    box-shadow: 0 4px 10px rgba(180, 140, 70, 0.08);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.coin-display:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 14px rgba(180, 140, 70, 0.13);
+}
+
+.coin-icon {
+    font-size: 19px;
+}
+
+#coinCount {
+    color: #986321;
+    font-size: 17px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+}
+
+.coin-label {
+    color: #b28b52;
+    font-size: 13px;
+}
+
+
+/* =========================================
+   모바일 코인 표시
+========================================= */
+
+@media (max-width: 750px) {
+
+    .coin-display {
+        order: 3;
+        width: fit-content;
+        margin: 5px auto 0;
+        padding: 8px 16px;
+    }
+
+    .header {
+        row-gap: 12px;
+    }
+}
