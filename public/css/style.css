@@ -967,3 +967,33 @@ button:focus-visible {
     }
 }
 
+/* =========================================
+   일일 보상 남은 시간
+========================================= */
+
+.daily-reward-timer {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+
+    padding: 9px 13px;
+
+    background: #f5eff8;
+    border: 1px solid #e8dcef;
+    border-radius: 18px;
+
+    color: #8874bd;
+    font-family: 'Jua', sans-serif;
+    font-size: 12px;
+
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+/* 모바일 화면 */
+@media (max-width: 750px) {
+    .daily-reward-timer {
+        width: 100%;
+        font-size: 12px;
+    }
+}
