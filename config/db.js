@@ -5,11 +5,10 @@ import dotenv from "dotenv";
 // .env 파일의 환경변수를 읽어옴
 dotenv.config();
 
-// =========================================
-// MySQL 연결 설정
-// =========================================
 
-// ★ 데이터베이스 연결 풀 생성
+// MySQL 연결 설정
+
+//  데이터베이스 연결 생성
 const pool = mysql.createPool({
     // 데이터베이스 서버 주소
     host: process.env.DB_HOST,

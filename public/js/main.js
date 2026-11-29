@@ -28,14 +28,12 @@ const deleteSelectedButton = document.getElementById("deleteSelectedButton");
 let deleteMode = false;
 
 // 삭제할 펫 ID를 저장하는 Set
-// Set은 중복된 값을 저장하지 않음
 let selectedPetIds = new Set();
 
 
 // 2. HTML 특수문자 처리 함수
 
-// 문자열에 포함된 HTML 특수문자를 변환하여
-// HTML 코드로 잘못 해석되는 것을 방지
+// 문자열에 포함된 HTML 특수문자를 변환함
 function escapeHTML(value) {
     return String(value).replace(/[&<>"']/g, character => ({
         "&": "&amp;",
@@ -85,7 +83,6 @@ function showSection(sectionName) {
 
 // 4. 입양 가능한 알 종류 조회
 
-
 // 서버에서 펫 종류 데이터를 가져오는 비동기 함수
 async function loadPetSpecies() {
     try {
@@ -119,7 +116,6 @@ async function loadPetSpecies() {
             return;
         }
 
-        // 알 데이터를 반복하여 HTML 카드 생성
         // map()으로 카드들을 만들고 join("")으로 하나의 문자열로 합침
         petList.innerHTML = eggs.map(egg => `
             <article class="pet-card">

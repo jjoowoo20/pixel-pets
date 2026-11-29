@@ -3,6 +3,12 @@ import path from "path";
 import { fileURLToPath } from "url";
 import pool from "./config/db.js";
 
+
+
+
+
+
+
 // 현재 파일의 경로를 가져옴
 const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
@@ -32,9 +38,7 @@ const hatchTargets = {
 };
 
 
-// ==========================================
 // 1. 서버 상태 확인 API
-// ==========================================
 
 // ★ GET: 서버가 정상적으로 실행되는지 확인
 app.get("/api/health", (req, res) => {
@@ -45,9 +49,7 @@ app.get("/api/health", (req, res) => {
 });
 
 
-// ==========================================
 // 2. 데이터베이스 연결 확인 API
-// ==========================================
 
 app.get("/api/db-check", async (req, res) => {
     try {
@@ -75,9 +77,7 @@ app.get("/api/db-check", async (req, res) => {
 });
 
 
-// ==========================================
 // 3. 펫 종류 조회 API
-// ==========================================
 
 // ★ GET: PetSpecies 테이블의 펫 종류들을 조회
 app.get("/api/pets/species", async (req, res) => {
@@ -105,9 +105,7 @@ app.get("/api/pets/species", async (req, res) => {
 });
 
 
-// ==========================================
 // 4. 내 펫 조회 API
-// ==========================================
 
 app.get("/api/pets/my", async (req, res) => {
     try {
@@ -150,9 +148,7 @@ app.get("/api/pets/my", async (req, res) => {
 });
 
 
-// ==========================================
 // 5. 펫 입양 API
-// ==========================================
 
 // ★ POST: 새로운 펫 정보를 데이터베이스에 저장
 app.post("/api/pets/adopt", async (req, res) => {
@@ -232,9 +228,7 @@ app.post("/api/pets/adopt", async (req, res) => {
 });
 
 
-// ==========================================
 // 6. 펫 돌보기 API (먹이 주기 / 놀아주기)
-// ==========================================
 
 app.post("/api/pets/:petId/action", async (req, res) => {
     let connection;
@@ -359,9 +353,7 @@ app.post("/api/pets/:petId/action", async (req, res) => {
         let currentSpeciesId = Number(pet.species_id);
 
 
-        // ==========================================
         // 6-1. 알 부화 처리
-        // ==========================================
 
         // ★ 성장 단계가 0이면 알 상태
         if (Number(pet.growth_stage) === 0) {
@@ -424,9 +416,8 @@ app.post("/api/pets/:petId/action", async (req, res) => {
 
         } else {
 
-            // ==========================================
+ 
             // 6-2. 일반 펫 진화 처리
-            // ==========================================
 
             // ★ EvolutionRules 테이블에서 진화 조건 조회
             // 현재 종, 요구 레벨, 요구 친밀도를 만족하는 진화 규칙 검색
@@ -475,9 +466,7 @@ app.post("/api/pets/:petId/action", async (req, res) => {
         }
 
 
-        // ==========================================
         // 6-3. 변경된 펫 정보 다시 조회
-        // ==========================================
 
         // ★ 진화 여부까지 반영된 최신 정보 조회
         const [updatedPets] = await connection.query(
@@ -548,9 +537,7 @@ app.post("/api/pets/:petId/action", async (req, res) => {
 });
 
 
-// ==========================================
 // 7. 펫 활동 기록 조회 API
-// ==========================================
 
 app.get("/api/pets/:petId/history", async (req, res) => {
     try {
@@ -598,9 +585,7 @@ app.get("/api/pets/:petId/history", async (req, res) => {
 });
 
 
-// ==========================================
 // 8. 펫 삭제 API
-// ==========================================
 
 app.delete("/api/pets/:petId", async (req, res) => {
     let connection;
@@ -689,9 +674,7 @@ app.delete("/api/pets/:petId", async (req, res) => {
 });
 
 
-// ==========================================
 // 9. 서버 실행
-// ==========================================
 
 // ★ 지정한 포트 3000번으로 서버 실행
 app.listen(PORT, () => {
