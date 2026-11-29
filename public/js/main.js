@@ -11,6 +11,7 @@ const statusMessage = document.getElementById("statusMessage");
 // 코인 및 출석 상자 요소
 const coinCount = document.getElementById("coinCount");
 const dailyRewardButton = document.getElementById("dailyRewardButton");
+const dailyRewardTimer = document.getElementById("dailyRewardTimer");
 
 // 화면 영역
 const adoptionSection = document.getElementById("adoptionSection");
@@ -36,6 +37,9 @@ let deleteMode = false;
 
 // 삭제할 펫 ID 저장
 let selectedPetIds = new Set();
+
+// 출석 보상 카운트다운
+let dailyRewardInterval = null;
 
 
 // =========================================
@@ -92,23 +96,116 @@ async function loadCoins() {
 }
 
 
+// 카운트다운 정지
+function stopDailyRewardCountdown() {
+    if (dailyRewardInterval !== null) {
+        clearInterval(dailyRewardInterval);
+        dailyRewardInterval = null;
+    }
+}
+
+
+// 다음 출석 보상까지 남은 시간 표시
+function startDailyRewardCountdown() {
+
+    if (!dailyRewardTimer) return;
+
+    // 기존 타이머가 있으면 정리
+    stopDailyRewardCountdown();
+
+    function updateTimer() {
+
+        const now = new Date();
+
+        // 다음 날 자정 계산
+        const nextMidnight = new Date(now);
+        nextMidnight.setHours(24, 0, 0, 0);
+
+        // 남은 시간 계산
+        const remaining = nextMidnight.getTime() - now.getTime();
+
+        // 자정이 되면 출석 상태 다시 조회
+        if (remaining <= 0) {
+
+            stopDailyRewardCountdown();
+
+            dailyRewardTimer.textContent =
+                "새 보상을 확인하는 중...";
+
+            loadDailyRewardStatus();
+            return;
+        }
+
+        // 시, 분, 초 계산
+        const hours = Math.floor(
+            remaining / (1000 * 60 * 60)
+        );
+
+        const minutes = Math.floor(
+            (remaining % (1000 * 60 * 60)) / (1000 * 60)
+        );
+
+        const seconds = Math.floor(
+            (remaining % (1000 * 60)) / 1000
+        );
+
+        // 두 자리 숫자로 변환
+        const formatTime = number =>
+            String(number).padStart(2, "0");
+
+        // 남은 시간 표시
+        dailyRewardTimer.textContent =
+            `⏰ 다음 보상까지 ${formatTime(hours)}:${formatTime(minutes)}:${formatTime(seconds)}`;
+    }
+
+    // 처음부터 바로 시간 표시
+    updateTimer();
+
+    // 1초마다 시간 갱신
+    dailyRewardInterval = setInterval(updateTimer, 1000);
+}
+
+
 // 출석 상자 버튼 상태 변경
 function updateDailyRewardButton(claimedToday) {
+
     if (!dailyRewardButton) return;
 
-    dailyRewardButton.disabled = claimedToday;
+    if (claimedToday) {
 
-    dailyRewardButton.dataset.claimed =
-        claimedToday ? "true" : "false";
+        // 오늘 보상을 받은 상태
+        dailyRewardButton.disabled = true;
+        dailyRewardButton.textContent = "🎁 오늘 보상 받음";
 
-    dailyRewardButton.textContent = claimedToday
-        ? "🎁 오늘 보상 받음"
-        : "🎁 출석 상자 열기";
+        // 남은 시간 표시
+        if (dailyRewardTimer) {
+            dailyRewardTimer.classList.remove("hidden");
+        }
+
+        // 카운트다운 시작
+        startDailyRewardCountdown();
+
+    } else {
+
+        // 아직 보상을 받지 않은 상태
+        dailyRewardButton.disabled = false;
+        dailyRewardButton.textContent = "🎁 출석 상자 열기";
+
+        // 남은 시간 숨기기
+        if (dailyRewardTimer) {
+            dailyRewardTimer.classList.add("hidden");
+            dailyRewardTimer.textContent = "";
+        }
+
+        // 기존 타이머 정지
+        stopDailyRewardCountdown();
+    }
 }
 
 
 // 오늘 출석 보상을 받았는지 확인
 async function loadDailyRewardStatus() {
+
     if (!dailyRewardButton) return;
 
     try {
@@ -121,22 +218,34 @@ async function loadDailyRewardStatus() {
             );
         }
 
+        // 최신 코인 수 표시
         updateCoinDisplay(result.coins);
+
+        // 오늘 보상 수령 여부에 따라 버튼 변경
         updateDailyRewardButton(Boolean(result.claimedToday));
 
     } catch (error) {
         console.error("출석 보상 상태 조회 오류:", error);
 
-        dailyRewardButton.disabled = false;
-        dailyRewardButton.textContent = "🎁 출석 상자";
+        dailyRewardButton.disabled = true;
+        dailyRewardButton.textContent = "🎁 상태 확인 실패";
+
+        if (dailyRewardTimer) {
+            dailyRewardTimer.classList.add("hidden");
+        }
+
+        stopDailyRewardCountdown();
     }
 }
 
 
 // 출석 상자 클릭 이벤트
 dailyRewardButton?.addEventListener("click", async () => {
+
+    // 이미 비활성화된 버튼이면 종료
     if (dailyRewardButton.disabled) return;
 
+    // 중복 클릭 방지
     dailyRewardButton.disabled = true;
     dailyRewardButton.textContent = "상자 여는 중...";
 
@@ -153,10 +262,10 @@ dailyRewardButton?.addEventListener("click", async () => {
             );
         }
 
-        // 지급된 코인으로 화면 갱신
+        // 지급된 최신 코인 수 반영
         updateCoinDisplay(result.coins);
 
-        // 오늘 보상을 받았으므로 버튼 비활성화
+        // 오늘 보상을 받은 상태로 변경
         updateDailyRewardButton(true);
 
         alert(
@@ -303,6 +412,7 @@ async function loadMyPets() {
 
         // 입양한 펫이 없는 경우
         if (result.data.length === 0) {
+
             selectedPetIds.clear();
             updateDeleteToolbar();
 

@@ -35,24 +35,34 @@
             </button>
 
         </nav>
-    <!-- 코인 및 출석 상자 영역 -->
-    <div class="header-rewards">
 
-    <div class="coin-display" aria-label="현재 보유 코인">
-        <span class="coin-icon">🪙</span>
-        <strong id="coinCount">불러오는 중...</strong>
-        <span class="coin-label">코인</span>
-    </div>
+        <!-- 코인 및 출석 상자 영역 -->
+        <div class="header-rewards">
 
-    <button
-        class="daily-reward-button"
-        id="dailyRewardButton"
-        type="button"
-    >
-        🎁 출석 상자 열기
-    </button>
+            <!-- 현재 보유 코인 -->
+            <div class="coin-display" aria-label="현재 보유 코인">
+                <span class="coin-icon">🪙</span>
+                <strong id="coinCount">불러오는 중...</strong>
+                <span class="coin-label">코인</span>
+            </div>
 
-</div>
+            <!-- 출석 상자 버튼 -->
+            <button
+                class="daily-reward-button"
+                id="dailyRewardButton"
+                type="button"
+            >
+                🎁 출석 상자 열기
+            </button>
+
+            <!-- 다음 보상까지 남은 시간 -->
+            <span
+                class="daily-reward-timer hidden"
+                id="dailyRewardTimer"
+                aria-live="polite"
+            ></span>
+
+        </div>
 
     </header>
 
@@ -61,7 +71,6 @@
          2. 메인 콘텐츠 영역
     ====================================== -->
     <main class="main">
-
 
         <!-- =================================
              2-1. 알 입양 화면
@@ -86,20 +95,17 @@
 
             </section>
 
-
             <!-- 입양 가능한 펫 목록 -->
             <section class="pet-section">
 
                 <div class="section-heading">
 
                     <div>
-
                         <span class="section-label">
                             YOUR NEW FRIEND
                         </span>
 
                         <h2>어떤 친구를 만나고 싶나요?</h2>
-
                     </div>
 
                     <span class="pet-count" id="petCount">
@@ -107,7 +113,6 @@
                     </span>
 
                 </div>
-
 
                 <!-- 알 목록 -->
                 <div class="pet-list" id="petList">
@@ -118,17 +123,16 @@
 
                 </div>
 
-
                 <!-- 안내 메시지 -->
-                <p class="status-message"
-                   id="statusMessage"
-                   aria-live="polite">
-                </p>
+                <p
+                    class="status-message"
+                    id="statusMessage"
+                    aria-live="polite"
+                ></p>
 
             </section>
 
         </section>
-
 
 
         <!-- =================================
@@ -150,20 +154,17 @@
 
             </section>
 
-
             <!-- 내가 입양한 펫 목록 -->
             <section class="pet-section">
 
                 <div class="section-heading">
 
                     <div>
-
                         <span class="section-label">
                             MY PET COLLECTION
                         </span>
 
                         <h2>내가 키우는 친구들</h2>
-
                     </div>
 
                     <span class="pet-count" id="myPetCount">
@@ -172,11 +173,9 @@
 
                 </div>
 
-
                 <!-- =================================
                      펫 삭제 관리 영역
                 ================================== -->
-
                 <div class="pet-management">
 
                     <button
@@ -187,14 +186,14 @@
                         <span>🗑</span> 펫 제거
                     </button>
 
-
-                    <div class="delete-toolbar hidden"
-                         id="deleteToolbar">
+                    <div
+                        class="delete-toolbar hidden"
+                        id="deleteToolbar"
+                    >
 
                         <span id="selectedPetCount">
                             0마리 선택됨
                         </span>
-
 
                         <div class="delete-toolbar-buttons">
 
@@ -205,7 +204,6 @@
                             >
                                 취소
                             </button>
-
 
                             <button
                                 class="confirm-delete-button"
@@ -222,11 +220,9 @@
 
                 </div>
 
-
                 <!-- =================================
                      내 펫 카드 목록
                 ================================== -->
-
                 <div class="my-pet-list" id="myPetList">
 
                     <p class="loading-message">
@@ -240,7 +236,6 @@
         </section>
 
     </main>
-
 
 
     <!-- =====================================
