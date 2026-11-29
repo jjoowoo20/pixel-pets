@@ -917,3 +917,53 @@ button:focus-visible {
         row-gap: 12px;
     }
 }
+
+/* =========================================
+   일일 출석 상자
+========================================= */
+
+.header-rewards {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.daily-reward-button {
+    padding: 10px 16px;
+    background: #fce8ef;
+    color: #b65f83;
+    border: 1px solid #f1ccda;
+    border-radius: 20px;
+    font-family: 'Jua', sans-serif;
+    font-size: 14px;
+    cursor: pointer;
+    transition: 0.2s ease;
+}
+
+.daily-reward-button:hover:not(:disabled) {
+    background: #f7d7e4;
+    transform: translateY(-2px);
+}
+
+.daily-reward-button:disabled {
+    background: #eee9ed;
+    border-color: #e5dfe5;
+    color: #a49aaa;
+    cursor: not-allowed;
+    transform: none;
+}
+
+.daily-reward-button:not(:disabled) {
+    box-shadow: 0 3px 9px rgba(233, 155, 181, 0.12);
+}
+
+/* 모바일 */
+@media (max-width: 750px) {
+    .header-rewards {
+        order: 3;
+        width: 100%;
+    }
+}
+
