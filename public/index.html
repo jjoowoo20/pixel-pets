@@ -34,6 +34,10 @@
                 내 펫
             </button>
 
+            <button class="nav-button" id="dexNav">
+                도감
+            </button>
+
         </nav>
 
         <!-- =================================
@@ -162,6 +166,30 @@
             </section>
 
 
+            <!-- 일일 퀘스트 -->
+            <section class="pet-section quest-section">
+
+                <div class="section-heading">
+
+                    <div>
+                        <span class="section-label">
+                            DAILY QUEST
+                        </span>
+
+                        <h2>오늘의 퀘스트</h2>
+                    </div>
+
+                    <span class="pet-count">매일 자정 초기화</span>
+
+                </div>
+
+                <div class="quest-list" id="questList">
+                    <p class="loading-message">퀘스트를 불러오는 중...</p>
+                </div>
+
+            </section>
+
+
             <!-- 내가 입양한 펫 목록 -->
             <section class="pet-section">
 
@@ -243,6 +271,52 @@
                         내 친구들을 불러오는 중...
                     </p>
 
+                </div>
+
+            </section>
+
+        </section>
+
+
+        <!-- =================================
+             2-3. 펫 도감 화면
+        ================================== -->
+        <section id="dexSection" class="hidden">
+
+            <section class="welcome my-pet-welcome">
+
+                <span class="welcome-label">
+                    PET COLLECTION BOOK
+                </span>
+
+                <h1>펫 도감</h1>
+
+                <p>
+                    지금까지 만난 친구들이 기록돼요. 모든 친구를 만나 보세요!
+                </p>
+
+            </section>
+
+            <section class="pet-section">
+
+                <div class="section-heading">
+
+                    <div>
+                        <span class="section-label">
+                            FRIENDS I MET
+                        </span>
+
+                        <h2>만난 친구들</h2>
+                    </div>
+
+                    <span class="pet-count" id="dexCount">
+                        불러오는 중...
+                    </span>
+
+                </div>
+
+                <div class="dex-list" id="dexList">
+                    <p class="loading-message">도감을 펼치는 중...</p>
                 </div>
 
             </section>

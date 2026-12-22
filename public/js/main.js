@@ -20,6 +20,13 @@ const myPetSection = document.getElementById("myPetSection");
 // 메뉴 버튼
 const adoptNav = document.getElementById("adoptNav");
 const myPetNav = document.getElementById("myPetNav");
+const dexNav = document.getElementById("dexNav");
+
+// 도감 및 퀘스트 요소
+const dexSection = document.getElementById("dexSection");
+const dexList = document.getElementById("dexList");
+const dexCount = document.getElementById("dexCount");
+const questList = document.getElementById("questList");
 
 // 내 펫 화면 요소
 const myPetList = document.getElementById("myPetList");
@@ -294,25 +301,175 @@ dailyRewardButton?.addEventListener("click", async () => {
 
 function showSection(sectionName) {
 
-    if (sectionName === "adoption") {
+    const screens = {
+        adoption: [adoptionSection, adoptNav],
+        myPet: [myPetSection, myPetNav],
+        dex: [dexSection, dexNav]
+    };
 
-        adoptionSection.classList.remove("hidden");
-        myPetSection.classList.add("hidden");
+    for (const [name, [section, nav]] of Object.entries(screens)) {
+        section.classList.toggle("hidden", name !== sectionName);
+        nav.classList.toggle("active", name === sectionName);
+    }
 
-        adoptNav.classList.add("active");
-        myPetNav.classList.remove("active");
-
-    } else {
-
-        adoptionSection.classList.add("hidden");
-        myPetSection.classList.remove("hidden");
-
-        adoptNav.classList.remove("active");
-        myPetNav.classList.add("active");
-
+    if (sectionName === "myPet") {
         loadMyPets();
+        loadQuests();
+    }
+
+    if (sectionName === "dex") {
+        loadDex();
     }
 }
+
+
+// =========================================
+// 4-1. 펫 도감
+// =========================================
+
+async function loadDex() {
+    try {
+        const response = await fetch("/api/pets/dex");
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "도감을 불러오지 못했습니다.");
+        }
+
+        dexCount.textContent = result.discovered === result.total
+            ? `🏆 ${result.total}종 모두 발견!`
+            : `${result.discovered} / ${result.total}종 발견`;
+
+        dexList.innerHTML = result.data.map(pet => `
+            <article class="dex-card ${pet.discovered ? "" : "undiscovered"}">
+
+                <div class="dex-image">
+                    <img
+                        src="${escapeHTML(pet.image_path || "")}"
+                        alt="${pet.discovered ? escapeHTML(pet.species_name) : "아직 만나지 못한 친구"}"
+                    >
+                </div>
+
+                <h3>${pet.discovered ? escapeHTML(pet.species_name) : "???"}</h3>
+
+                <span class="dex-stage">
+                    ${
+                        Number(pet.growth_stage) === 0
+                            ? "알"
+                            : `성장 ${Number(pet.growth_stage)}단계`
+                    }
+                </span>
+
+                <span class="dex-date">
+                    ${
+                        pet.discovered
+                            ? new Date(pet.discovered_at).toLocaleDateString("ko-KR")
+                            : "미발견"
+                    }
+                </span>
+
+            </article>
+        `).join("");
+
+    } catch (error) {
+        console.error("도감 조회 오류:", error);
+
+        dexCount.textContent = "조회 실패";
+        dexList.innerHTML = `
+            <p class="loading-message">도감을 불러오지 못했어요.</p>
+        `;
+    }
+}
+
+
+// =========================================
+// 4-2. 일일 퀘스트
+// =========================================
+
+async function loadQuests() {
+    try {
+        const response = await fetch("/api/quests");
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "퀘스트를 불러오지 못했습니다.");
+        }
+
+        questList.innerHTML = result.data.map(quest => {
+            const label = quest.claimed
+                ? "✅ 받음"
+                : `🪙 ${Number(quest.reward)} 받기`;
+
+            return `
+                <div class="quest-item">
+
+                    <div class="quest-info">
+                        <div class="status-label">
+                            <span class="quest-title">${escapeHTML(quest.title)}</span>
+                            <span>${Number(quest.progress)} / ${Number(quest.goal)}</span>
+                        </div>
+
+                        <div class="bar-background">
+                            <div
+                                class="quest-bar"
+                                style="width: ${quest.progress / quest.goal * 100}%"
+                            ></div>
+                        </div>
+                    </div>
+
+                    <button
+                        class="quest-claim-button"
+                        type="button"
+                        data-quest-id="${escapeHTML(quest.id)}"
+                        ${quest.completed && !quest.claimed ? "" : "disabled"}
+                    >
+                        ${label}
+                    </button>
+
+                </div>
+            `;
+        }).join("");
+
+    } catch (error) {
+        console.error("퀘스트 조회 오류:", error);
+
+        questList.innerHTML = `
+            <p class="loading-message">퀘스트를 불러오지 못했어요.</p>
+        `;
+    }
+}
+
+
+// 퀘스트 보상 받기
+questList.addEventListener("click", async event => {
+    const button = event.target.closest(".quest-claim-button");
+
+    if (!button || button.disabled) return;
+
+    button.disabled = true;
+
+    try {
+        const response = await fetch(
+            `/api/quests/${button.dataset.questId}/claim`,
+            { method: "POST" }
+        );
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message || "보상을 받지 못했습니다.");
+        }
+
+        updateCoinDisplay(result.coins);
+
+    } catch (error) {
+        console.error("퀘스트 보상 오류:", error);
+
+        alert(error.message || "보상을 받지 못했습니다.");
+    }
+
+    await loadQuests();
+});
 
 
 // =========================================
@@ -426,6 +583,50 @@ function updatePlayCooldowns() {
 setInterval(updatePlayCooldowns, 1000);
 
 
+// 다음 성장 조건 안내 생성
+function createGrowthInfo(pet) {
+    const next = pet.next_growth;
+
+    if (!next) {
+        return `<div class="growth-info">👑 최종 진화 완료!</div>`;
+    }
+
+    if (next.type === "hatch") {
+        return `
+            <div class="growth-info">
+                🐣 부화까지 돌보기
+                ${Number(next.care_count)} / ${Number(next.required_care_count)}
+            </div>
+        `;
+    }
+
+    const levelReady = Number(pet.level) >= Number(next.required_level);
+    const affectionReady =
+        Number(pet.affection) >= Number(next.required_affection);
+
+    const conditions = [
+        `${levelReady ? "✅" : "⬜"} LEVEL ${Number(next.required_level)}`
+    ];
+
+    if (Number(next.required_affection) > 0) {
+        conditions.push(
+            `${affectionReady ? "✅" : "⬜"} 친밀도 ${Number(next.required_affection)}%`
+        );
+    }
+
+    return `
+        <div class="growth-info">
+            ✨ ${levelReady && affectionReady
+                ? "한 번 더 돌보면 진화해요!"
+                : "다음 진화 조건"}
+            <div class="growth-conditions">
+                ${conditions.map(text => `<span>${text}</span>`).join("")}
+            </div>
+        </div>
+    `;
+}
+
+
 // 놀아주기 버튼 생성 (배고픔, 쿨타임 상태 반영)
 function createPlayButton(pet) {
     const cooldown = Number(pet.play_cooldown);
@@ -536,7 +737,14 @@ async function loadMyPets() {
                     <!-- 레벨과 경험치 -->
                     <div class="level-info">
                         <span>LEVEL ${Number(pet.level)}</span>
-                        <span>EXP ${Number(pet.exp)}</span>
+                        <span>EXP ${Number(pet.exp) % Number(pet.exp_per_level)} / ${Number(pet.exp_per_level)}</span>
+                    </div>
+
+                    <div class="bar-background">
+                        <div
+                            class="exp-bar"
+                            style="width: ${Number(pet.exp) % Number(pet.exp_per_level) / Number(pet.exp_per_level) * 100}%"
+                        ></div>
                     </div>
 
                     <!-- 배고픔 상태 -->
@@ -568,6 +776,8 @@ async function loadMyPets() {
                             ></div>
                         </div>
                     </div>
+
+                    ${createGrowthInfo(pet)}
 
                     ${!deleteMode ? `
                         <!-- 돌보기 버튼 -->
@@ -858,6 +1068,7 @@ deleteSelectedButton.addEventListener("click", async () => {
         deleteToolbar.classList.add("hidden");
 
         await loadMyPets();
+        loadQuests();
 
     } catch (error) {
         console.error("펫 제거 오류:", error);
@@ -929,6 +1140,9 @@ async function carePet(petId, actionType, button) {
         } else {
             await loadCoins();
         }
+
+        // 퀘스트 진행도 갱신
+        loadQuests();
 
         // 행동 결과 메시지 표시
         const effect = document.createElement("span");
@@ -1002,6 +1216,10 @@ adoptNav.addEventListener("click", () => {
 
 myPetNav.addEventListener("click", () => {
     showSection("myPet");
+});
+
+dexNav.addEventListener("click", () => {
+    showSection("dex");
 });
 
 

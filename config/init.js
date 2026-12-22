@@ -55,6 +55,25 @@ const tables = [
             CHECK (required_affection BETWEEN 0 AND 100),
         FOREIGN KEY (from_species_id) REFERENCES PetSpecies(species_id),
         FOREIGN KEY (to_species_id)   REFERENCES PetSpecies(species_id)
+    ) DEFAULT CHARSET = utf8mb4`,
+
+    // 도감: 한 번이라도 만난 펫 (펫을 삭제해도 유지)
+    `CREATE TABLE IF NOT EXISTS PetDex (
+        user_id       INT NOT NULL,
+        species_id    INT NOT NULL,
+        discovered_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (user_id, species_id),
+        FOREIGN KEY (user_id)    REFERENCES Users(user_id),
+        FOREIGN KEY (species_id) REFERENCES PetSpecies(species_id)
+    ) DEFAULT CHARSET = utf8mb4`,
+
+    // 일일 퀘스트 보상을 받은 기록
+    `CREATE TABLE IF NOT EXISTS QuestClaims (
+        user_id    INT NOT NULL,
+        quest_id   VARCHAR(30) NOT NULL,
+        claim_date DATE NOT NULL,
+        PRIMARY KEY (user_id, quest_id, claim_date),
+        FOREIGN KEY (user_id) REFERENCES Users(user_id)
     ) DEFAULT CHARSET = utf8mb4`
 ];
 
@@ -135,7 +154,55 @@ async function isEmpty(table) {
 }
 
 
-export default async function initDatabase(userId) {
+// 도감 기능 이전부터 키우던 펫과 그 이전 단계를 도감에 등록
+async function fillPetDex(hatchTargets) {
+    const [ownedPets] = await pool.query(
+        "SELECT DISTINCT user_id, species_id FROM UserPets"
+    );
+
+    if (ownedPets.length === 0) return;
+
+    const [allSpecies] = await pool.query(
+        "SELECT species_id, species_name FROM PetSpecies"
+    );
+    const [rules] = await pool.query(
+        "SELECT from_species_id, to_species_id FROM EvolutionRules"
+    );
+
+    const idByName = new Map(
+        allSpecies.map(pet => [pet.species_name, pet.species_id])
+    );
+
+    // [이전 단계, 다음 단계]
+    const links = [
+        ...rules.map(rule => [rule.from_species_id, rule.to_species_id]),
+        ...Object.entries(hatchTargets).map(([egg, pet]) =>
+            [idByName.get(egg), idByName.get(pet)])
+    ].filter(([from, to]) => from && to);
+
+    const entries = [];
+
+    for (const { user_id, species_id } of ownedPets) {
+        const met = new Set([species_id]);
+
+        // Set은 순회 중 추가된 값도 이어서 순회함
+        for (const current of met) {
+            for (const [from, to] of links) {
+                if (to === current) met.add(from);
+            }
+        }
+
+        for (const id of met) entries.push([user_id, id]);
+    }
+
+    await pool.query(
+        "INSERT IGNORE INTO PetDex (user_id, species_id) VALUES ?",
+        [entries]
+    );
+}
+
+
+export default async function initDatabase(userId, hatchTargets) {
     await createDatabase();
 
     for (const sql of tables) {
@@ -195,4 +262,6 @@ export default async function initDatabase(userId) {
             [userId, "player", ""]
         );
     }
+
+    await fillPetDex(hatchTargets);
 }

@@ -27,6 +27,9 @@
   - 어떤 행동이든 경험치 +10을 얻고, 경험치 30마다 레벨이 1 오릅니다.
 - **부화:** 알을 3번 돌보면 부화합니다 (딸기알 → 딸기젤리, 푸딩알 → 푸딩이, 말차알 → 말차떡).
 - **진화:** 필요한 레벨과 애정도를 채우면 다음 단계로 진화합니다. 진화 조건은 DB의 `EvolutionRules` 테이블에서 정해요.
+- **펫 도감:** 지금까지 만난 펫을 모아 봅니다. 못 만난 펫은 실루엣으로 나오고, 펫을 삭제해도 도감 기록은 남아요.
+- **성장 조건 표시:** 펫마다 부화까지 남은 돌보기 횟수나 다음 진화에 필요한 레벨과 애정도를 보여 줍니다.
+- **일일 퀘스트:** 밥 3번(40코인), 놀기 3번(30코인), 돌보기 8번(50코인)을 채우면 보상을 받습니다. 매일 자정에 초기화돼요.
 - **일일 출석 상자:** 하루에 한 번 젤리코인 100개를 받고, 다음 상자까지 남은 시간을 보여 줍니다.
 - **활동 기록:** 펫마다 밥 주기, 놀기, 부화, 진화 기록을 최근 50개까지 볼 수 있습니다.
 - **펫 정리:** 여러 마리를 골라 한 번에 삭제할 수 있습니다.
@@ -106,9 +109,12 @@ npx nodemon server.js
 | GET | `/api/users/coins` | 보유 코인 조회 |
 | GET | `/api/users/daily-reward` | 오늘 출석 보상을 받았는지 조회 |
 | POST | `/api/users/daily-reward` | 출석 보상 받기 (+100 코인) |
+| GET | `/api/quests` | 오늘의 퀘스트 진행 상황 |
+| POST | `/api/quests/:questId/claim` | 퀘스트 보상 받기 |
 | GET | `/api/pets/species` | 펫 종류 목록 |
+| GET | `/api/pets/dex` | 펫 도감 |
 | GET | `/api/pets/my` | 내 펫 목록 |
-| POST | `/api/pets/adopt` | 펫 입양 `{ species_id, pet_name }` |
+| POST | `/api/pets/adopt` | 펫 입양 (알만 가능) `{ species_id, pet_name }` |
 | POST | `/api/pets/:petId/action` | 돌보기 `{ action_type: "feed" \| "play" }` |
 | GET | `/api/pets/:petId/history` | 활동 기록 (최근 50개) |
 | DELETE | `/api/pets/:petId` | 펫 삭제 |
@@ -116,4 +122,4 @@ npx nodemon server.js
 ## 📝 참고
 
 - 아직 로그인 기능이 없어서 모든 요청은 `user_id = 1` 사용자 기준으로 처리됩니다.
-- 게임 밸런스 값(`FEED_COST`, `DAILY_REWARD`, `EXP_PER_LEVEL`, `HUNGER_PER_HOUR`, `AFFECTION_LOSS_PER_HOUR`, `PLAY_COOLDOWN_SECONDS`, `PLAY_HUNGER_LIMIT`)은 `server.js` 위쪽에서 바꿀 수 있습니다.
+- 게임 밸런스 값(`FEED_COST`, `DAILY_REWARD`, `EXP_PER_LEVEL`, `HUNGER_PER_HOUR`, `AFFECTION_LOSS_PER_HOUR`, `PLAY_COOLDOWN_SECONDS`, `PLAY_HUNGER_LIMIT`, `DAILY_QUESTS`)은 `server.js` 위쪽에서 바꿀 수 있습니다.

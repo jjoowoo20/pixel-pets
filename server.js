@@ -31,6 +31,16 @@ const AFFECTION_LOSS_PER_HOUR = 2;
 const PLAY_COOLDOWN_SECONDS = 10 * 60;
 const PLAY_HUNGER_LIMIT = 80;
 
+// 부화에 필요한 돌보기 횟수
+const HATCH_CARE_COUNT = 3;
+
+// 일일 퀘스트 (actions에 해당하는 행동을 오늘 goal번 하면 완료)
+const DAILY_QUESTS = [
+    { id: "feed", title: "밥 3번 주기", actions: ["feed"], goal: 3, reward: 40 },
+    { id: "play", title: "3번 놀아주기", actions: ["play"], goal: 3, reward: 30 },
+    { id: "care", title: "친구들 8번 돌보기", actions: ["feed", "play"], goal: 8, reward: 50 }
+];
+
 // 알 이름과 부화할 펫 이름 연결
 const hatchTargets = {
     "딸기알": "딸기젤리",
@@ -65,6 +75,55 @@ function getPlayCooldown(pet) {
         0,
         PLAY_COOLDOWN_SECONDS - Number(pet.seconds_since_play)
     );
+}
+
+// 만난 펫을 도감에 등록 (이미 있으면 그대로 유지)
+async function addToDex(connection, speciesId) {
+    await connection.query(
+        `INSERT IGNORE INTO PetDex (user_id, species_id)
+         VALUES (?, ?)`,
+        [USER_ID, speciesId]
+    );
+}
+
+// 일일 퀘스트 진행 상황 조회
+async function getDailyQuests(connection) {
+    const [actions] = await connection.query(
+        `SELECT pa.action_type, COUNT(*) AS action_count
+         FROM PetActions pa
+         JOIN UserPets up
+            ON pa.pet_id = up.pet_id
+         WHERE up.user_id = ?
+           AND pa.created_at >= CURDATE()
+         GROUP BY pa.action_type`,
+        [USER_ID]
+    );
+
+    const [claims] = await connection.query(
+        `SELECT quest_id
+         FROM QuestClaims
+         WHERE user_id = ?
+           AND claim_date = CURDATE()`,
+        [USER_ID]
+    );
+
+    const claimedIds = new Set(claims.map(claim => claim.quest_id));
+
+    return DAILY_QUESTS.map(quest => {
+        const count = actions
+            .filter(action => quest.actions.includes(action.action_type))
+            .reduce((sum, action) => sum + Number(action.action_count), 0);
+
+        return {
+            id: quest.id,
+            title: quest.title,
+            goal: quest.goal,
+            reward: quest.reward,
+            progress: Math.min(count, quest.goal),
+            completed: count >= quest.goal,
+            claimed: claimedIds.has(quest.id)
+        };
+    });
 }
 
 
@@ -278,6 +337,115 @@ app.post("/api/users/daily-reward", async (req, res) => {
 
 
 // =========================================
+// 5-1. 일일 퀘스트 조회 및 보상 지급
+// =========================================
+
+app.get("/api/quests", async (req, res) => {
+    try {
+        res.json({
+            success: true,
+            data: await getDailyQuests(pool)
+        });
+
+    } catch (error) {
+        console.error("퀘스트 조회 오류:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "퀘스트를 불러오지 못했습니다."
+        });
+    }
+});
+
+app.post("/api/quests/:questId/claim", async (req, res) => {
+    let connection;
+    let transactionStarted = false;
+
+    try {
+        connection = await pool.getConnection();
+
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        // 사용자 정보를 잠가 중복 지급 방지
+        const [users] = await connection.query(
+            `SELECT COALESCE(coins, 0) AS coins
+             FROM Users
+             WHERE user_id = ?
+             FOR UPDATE`,
+            [USER_ID]
+        );
+
+        const quest = (await getDailyQuests(connection))
+            .find(item => item.id === req.params.questId);
+
+        let status = 0;
+        let message = "";
+
+        if (users.length === 0) {
+            status = 404;
+            message = "사용자를 찾을 수 없습니다.";
+        } else if (!quest) {
+            status = 404;
+            message = "퀘스트를 찾을 수 없습니다.";
+        } else if (quest.claimed) {
+            status = 409;
+            message = "오늘 이미 받은 보상이에요!";
+        } else if (!quest.completed) {
+            status = 409;
+            message = "아직 퀘스트를 완료하지 못했어요!";
+        }
+
+        if (status) {
+            await connection.rollback();
+            transactionStarted = false;
+
+            return res.status(status).json({ success: false, message });
+        }
+
+        await connection.query(
+            `INSERT INTO QuestClaims (user_id, quest_id, claim_date)
+             VALUES (?, ?, CURDATE())`,
+            [USER_ID, quest.id]
+        );
+
+        await connection.query(
+            `UPDATE Users
+             SET coins = COALESCE(coins, 0) + ?
+             WHERE user_id = ?`,
+            [quest.reward, USER_ID]
+        );
+
+        await connection.commit();
+        transactionStarted = false;
+
+        res.json({
+            success: true,
+            message: `퀘스트 보상으로 코인 ${quest.reward}개를 받았어요!`,
+            coins: Number(users[0].coins) + quest.reward
+        });
+
+    } catch (error) {
+        if (connection && transactionStarted) {
+            await connection.rollback();
+        }
+
+        console.error("퀘스트 보상 오류:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "퀘스트 보상을 받지 못했습니다."
+        });
+
+    } finally {
+        if (connection) {
+            connection.release();
+        }
+    }
+});
+
+
+// =========================================
 // 6. 펫 종류 조회
 // =========================================
 
@@ -310,6 +478,52 @@ app.get("/api/pets/species", async (req, res) => {
 
 
 // =========================================
+// 6-1. 펫 도감 조회
+// =========================================
+
+app.get("/api/pets/dex", async (req, res) => {
+    try {
+        const [rows] = await pool.query(
+            `SELECT
+                ps.species_id,
+                ps.species_name,
+                ps.image_path,
+                ps.growth_stage,
+                pd.discovered_at
+             FROM PetSpecies ps
+             LEFT JOIN PetDex pd
+                ON pd.species_id = ps.species_id
+               AND pd.user_id = ?
+             ORDER BY ps.growth_stage, ps.species_id`,
+            [USER_ID]
+        );
+
+        // 아직 만나지 못한 펫은 이름을 숨김
+        const data = rows.map(row => ({
+            ...row,
+            species_name: row.discovered_at ? row.species_name : null,
+            discovered: row.discovered_at !== null
+        }));
+
+        res.json({
+            success: true,
+            total: data.length,
+            discovered: data.filter(pet => pet.discovered).length,
+            data
+        });
+
+    } catch (error) {
+        console.error("도감 조회 오류:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "도감을 불러오지 못했습니다."
+        });
+    }
+});
+
+
+// =========================================
 // 7. 내 펫 조회
 // =========================================
 
@@ -329,7 +543,11 @@ app.get("/api/pets/my", async (req, res) => {
                 ps.species_id,
                 ps.species_name,
                 ps.image_path,
-                ps.growth_stage
+                ps.growth_stage,
+                (SELECT COUNT(*)
+                 FROM PetActions pa
+                 WHERE pa.pet_id = up.pet_id
+                   AND pa.action_type IN ('feed', 'play')) AS care_count
              FROM UserPets up
              JOIN PetSpecies ps
                 ON up.species_id = ps.species_id
@@ -338,17 +556,50 @@ app.get("/api/pets/my", async (req, res) => {
             [USER_ID]
         );
 
+        const [rules] = await pool.query(
+            `SELECT from_species_id, required_level, required_affection
+             FROM EvolutionRules
+             ORDER BY required_level`
+        );
+
         // 저장된 값에 지난 시간을 반영해서 응답
         const pets = rows.map(row => {
-            const { elapsed_hours, seconds_since_play, ...pet } = row;
+            const {
+                elapsed_hours, seconds_since_play, care_count, ...pet
+            } = row;
             const { hunger, affection } = getCurrentStatus(row);
+
+            // 다음 성장 조건 (최종 단계면 null)
+            let nextGrowth = null;
+
+            if (Number(row.growth_stage) === 0) {
+                nextGrowth = {
+                    type: "hatch",
+                    care_count: Math.min(Number(care_count), HATCH_CARE_COUNT),
+                    required_care_count: HATCH_CARE_COUNT
+                };
+            } else {
+                const rule = rules.find(
+                    item => item.from_species_id === row.species_id
+                );
+
+                if (rule) {
+                    nextGrowth = {
+                        type: "evolve",
+                        required_level: rule.required_level,
+                        required_affection: rule.required_affection
+                    };
+                }
+            }
 
             return {
                 ...pet,
                 hunger,
                 affection,
                 play_cooldown: getPlayCooldown(row),
-                too_hungry_to_play: hunger >= PLAY_HUNGER_LIMIT
+                too_hungry_to_play: hunger >= PLAY_HUNGER_LIMIT,
+                exp_per_level: EXP_PER_LEVEL,
+                next_growth: nextGrowth
             };
         });
 
@@ -374,6 +625,9 @@ app.get("/api/pets/my", async (req, res) => {
 // =========================================
 
 app.post("/api/pets/adopt", async (req, res) => {
+    let connection;
+    let transactionStarted = false;
+
     try {
         const speciesId = Number(req.body.species_id);
 
@@ -411,11 +665,29 @@ app.post("/api/pets/adopt", async (req, res) => {
             });
         }
 
-        const [result] = await pool.query(
+        // 진화한 펫을 바로 입양하는 것 방지
+        if (Number(species[0].growth_stage) !== 0) {
+            return res.status(400).json({
+                success: false,
+                message: "알만 입양할 수 있어요."
+            });
+        }
+
+        connection = await pool.getConnection();
+
+        await connection.beginTransaction();
+        transactionStarted = true;
+
+        const [result] = await connection.query(
             `INSERT INTO UserPets (user_id, species_id, pet_name)
              VALUES (?, ?, ?)`,
             [USER_ID, speciesId, petName]
         );
+
+        await addToDex(connection, speciesId);
+
+        await connection.commit();
+        transactionStarted = false;
 
         res.status(201).json({
             success: true,
@@ -434,12 +706,21 @@ app.post("/api/pets/adopt", async (req, res) => {
         });
 
     } catch (error) {
+        if (connection && transactionStarted) {
+            await connection.rollback();
+        }
+
         console.error("펫 입양 오류:", error.message);
 
         res.status(500).json({
             success: false,
             message: "펫 입양 중 오류가 발생했습니다."
         });
+
+    } finally {
+        if (connection) {
+            connection.release();
+        }
     }
 });
 
@@ -643,8 +924,8 @@ app.post("/api/pets/:petId/action", async (req, res) => {
 
             const actionCount = Number(actions[0].action_count);
 
-            // 돌보기 행동 3회 후 부화
-            if (actionCount >= 3) {
+            // 정해진 횟수만큼 돌보면 부화
+            if (actionCount >= HATCH_CARE_COUNT) {
                 const nextSpeciesName = hatchTargets[pet.species_name];
 
                 if (nextSpeciesName) {
@@ -664,6 +945,8 @@ app.post("/api/pets/:petId/action", async (req, res) => {
                              WHERE pet_id = ?`,
                             [currentSpeciesId, petId]
                         );
+
+                        await addToDex(connection, currentSpeciesId);
 
                         message = "축하해요! 알이 부화했어요! 🎉";
 
@@ -705,6 +988,8 @@ app.post("/api/pets/:petId/action", async (req, res) => {
                      WHERE pet_id = ?`,
                     [currentSpeciesId, petId]
                 );
+
+                await addToDex(connection, currentSpeciesId);
 
                 message = `${evolutionRules[0].species_name}(으)로 진화했어요! ✨`;
 
@@ -917,7 +1202,7 @@ app.delete("/api/pets/:petId", async (req, res) => {
 
 // DB와 테이블이 없으면 먼저 생성
 try {
-    await initDatabase(USER_ID);
+    await initDatabase(USER_ID, hatchTargets);
 } catch (error) {
     console.error("DB 준비 실패:", error.message || error.code);
     console.error("MySQL이 켜져 있는지, .env의 접속 정보가 맞는지 확인해 주세요.");

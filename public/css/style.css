@@ -997,3 +997,191 @@ button:focus-visible {
         font-size: 12px;
     }
 }
+
+/* =========================================
+   경험치와 다음 성장 조건
+========================================= */
+
+.level-info {
+    margin-bottom: 6px;
+}
+
+.exp-bar,
+.quest-bar {
+    height: 100%;
+    background: #f3cf85;
+    border-radius: 10px;
+    transition: width 0.3s ease;
+}
+
+.growth-info {
+    margin-top: 14px;
+    padding: 9px 12px;
+    background: #f7f1fb;
+    border-radius: 12px;
+    color: var(--purple);
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.growth-conditions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin-top: 5px;
+    font-weight: normal;
+}
+
+/* =========================================
+   일일 퀘스트
+========================================= */
+
+.quest-section {
+    margin-bottom: 25px;
+}
+
+.quest-list {
+    display: grid;
+    gap: 12px;
+}
+
+.quest-item {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding: 15px 18px;
+    background: #fffafc;
+    border: 1px solid #f3e7ef;
+    border-radius: 18px;
+}
+
+.quest-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.quest-title {
+    color: var(--text);
+    font-size: 14px;
+    font-weight: bold;
+}
+
+.quest-claim-button {
+    flex-shrink: 0;
+    min-width: 96px;
+    padding: 10px 12px;
+    background: #ffe5b4;
+    color: #80552c;
+    border: none;
+    border-radius: 14px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.quest-claim-button:hover:not(:disabled) {
+    background: #ffdb9d;
+}
+
+.quest-claim-button:disabled {
+    background: #eee9ed;
+    color: #8f8596;
+    cursor: not-allowed;
+}
+
+/* =========================================
+   펫 도감
+========================================= */
+
+/* 한 줄에 같은 성장 단계의 3종을 표시 */
+.dex-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px;
+}
+
+.dex-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    padding: 20px 8px;
+    background: #fffafc;
+    border: 1px solid #f3e7ef;
+    border-radius: 22px;
+    text-align: center;
+}
+
+.dex-image {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: min(110px, 100%);
+    aspect-ratio: 1;
+    background: #f8edf6;
+    border-radius: 25px;
+}
+
+.dex-image img {
+    width: 85%;
+    height: 85%;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+.dex-card.undiscovered .dex-image img {
+    filter: brightness(0);
+    opacity: 0.25;
+}
+
+.dex-card h3 {
+    margin: 6px 0 0;
+    font-family: 'Jua', sans-serif;
+    font-size: 18px;
+    font-weight: normal;
+    word-break: keep-all;
+}
+
+.dex-card.undiscovered h3 {
+    color: var(--muted);
+}
+
+.dex-stage,
+.dex-date {
+    color: #93889a;
+    font-size: 12px;
+}
+
+@media (max-width: 600px) {
+    .dex-list {
+        gap: 8px;
+    }
+
+    .dex-card {
+        padding: 12px 6px;
+        border-radius: 16px;
+    }
+
+    .dex-card h3 {
+        font-size: 14px;
+    }
+
+    .quest-item {
+        gap: 12px;
+        padding: 12px;
+    }
+
+    .quest-claim-button {
+        min-width: 84px;
+        padding: 10px 8px;
+        font-size: 12px;
+    }
+
+    .navigation {
+        gap: 2px;
+    }
+
+    .nav-button {
+        padding: 9px 8px;
+    }
+}
