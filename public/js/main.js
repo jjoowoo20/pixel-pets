@@ -41,6 +41,9 @@ let selectedPetIds = new Set();
 // 출석 보상 카운트다운
 let dailyRewardInterval = null;
 
+// 놀아주기 버튼 기본 문구
+const PLAY_LABEL = "💗 놀아주기 · 무료";
+
 
 // =========================================
 // 2. HTML 특수문자 처리
@@ -397,6 +400,55 @@ async function loadPetSpecies() {
 // 6. 내 펫 목록 조회
 // =========================================
 
+// 놀아주기 버튼의 남은 시간 갱신
+function updatePlayCooldowns() {
+    document.querySelectorAll(".play-button[data-ready-at]")
+        .forEach(button => {
+            const remaining = Math.ceil(
+                (Number(button.dataset.readyAt) - Date.now()) / 1000
+            );
+
+            if (remaining <= 0) {
+                delete button.dataset.readyAt;
+                button.disabled = false;
+                button.textContent = PLAY_LABEL;
+                return;
+            }
+
+            const minutes = Math.floor(remaining / 60);
+            const seconds = String(remaining % 60).padStart(2, "0");
+
+            button.disabled = true;
+            button.textContent = `💤 쉬는 중 · ${minutes}:${seconds}`;
+        });
+}
+
+setInterval(updatePlayCooldowns, 1000);
+
+
+// 놀아주기 버튼 생성 (배고픔, 쿨타임 상태 반영)
+function createPlayButton(pet) {
+    const cooldown = Number(pet.play_cooldown);
+    const tooHungry = Boolean(pet.too_hungry_to_play);
+
+    const readyAt = !tooHungry && cooldown > 0
+        ? `data-ready-at="${Date.now() + cooldown * 1000}"`
+        : "";
+
+    return `
+        <button
+            class="care-button play-button"
+            data-pet-id="${Number(pet.pet_id)}"
+            data-action="play"
+            ${readyAt}
+            ${tooHungry || cooldown > 0 ? "disabled" : ""}
+        >
+            ${tooHungry ? "🥺 배고파서 못 놀아요" : PLAY_LABEL}
+        </button>
+    `;
+}
+
+
 async function loadMyPets() {
     try {
         myPetCount.textContent = "불러오는 중...";
@@ -529,13 +581,7 @@ async function loadMyPets() {
                                 🍓 밥 주기 · 🪙 10 코인
                             </button>
 
-                            <button
-                                class="care-button play-button"
-                                data-pet-id="${Number(pet.pet_id)}"
-                                data-action="play"
-                            >
-                                💗 놀아주기 · 무료
-                            </button>
+                            ${createPlayButton(pet)}
 
                         </div>
 
@@ -563,6 +609,7 @@ async function loadMyPets() {
             </article>
         `).join("");
 
+        updatePlayCooldowns();
         updateDeleteToolbar();
 
     } catch (error) {

@@ -3,6 +3,7 @@ import express from "express";
 import path from "path";
 import { fileURLToPath } from "url";
 import pool from "./config/db.js";
+import initDatabase from "./config/init.js";
 
 // =========================================
 // 1. 서버 기본 설정
@@ -22,12 +23,49 @@ const EXP_PER_LEVEL = 30;
 const FEED_COST = 10;
 const DAILY_REWARD = 100;
 
+// 시간에 따른 상태 변화 (1시간마다)
+const HUNGER_PER_HOUR = 5;
+const AFFECTION_LOSS_PER_HOUR = 2;
+
+// 놀아주기 제한
+const PLAY_COOLDOWN_SECONDS = 10 * 60;
+const PLAY_HUNGER_LIMIT = 80;
+
 // 알 이름과 부화할 펫 이름 연결
 const hatchTargets = {
     "딸기알": "딸기젤리",
     "푸딩알": "푸딩이",
     "말차알": "말차떡"
 };
+
+// 지난 시간만큼 배고픔은 올리고 친밀도는 내린 현재 상태 계산
+function getCurrentStatus(pet) {
+    const hours = Math.max(0, Number(pet.elapsed_hours));
+
+    return {
+        hours,
+        hunger: Math.min(
+            100,
+            Number(pet.hunger) + hours * HUNGER_PER_HOUR
+        ),
+        affection: Math.max(
+            0,
+            Number(pet.affection) - hours * AFFECTION_LOSS_PER_HOUR
+        )
+    };
+}
+
+// 다시 놀 수 있을 때까지 남은 시간(초)
+function getPlayCooldown(pet) {
+    if (pet.seconds_since_play === null) {
+        return 0;
+    }
+
+    return Math.max(
+        0,
+        PLAY_COOLDOWN_SECONDS - Number(pet.seconds_since_play)
+    );
+}
 
 
 // =========================================
@@ -286,6 +324,8 @@ app.get("/api/pets/my", async (req, res) => {
                 up.hunger,
                 up.affection,
                 up.created_at,
+                TIMESTAMPDIFF(HOUR, up.status_updated_at, NOW()) AS elapsed_hours,
+                TIMESTAMPDIFF(SECOND, up.last_played_at, NOW()) AS seconds_since_play,
                 ps.species_id,
                 ps.species_name,
                 ps.image_path,
@@ -298,10 +338,24 @@ app.get("/api/pets/my", async (req, res) => {
             [USER_ID]
         );
 
+        // 저장된 값에 지난 시간을 반영해서 응답
+        const pets = rows.map(row => {
+            const { elapsed_hours, seconds_since_play, ...pet } = row;
+            const { hunger, affection } = getCurrentStatus(row);
+
+            return {
+                ...pet,
+                hunger,
+                affection,
+                play_cooldown: getPlayCooldown(row),
+                too_hungry_to_play: hunger >= PLAY_HUNGER_LIMIT
+            };
+        });
+
         res.json({
             success: true,
-            count: rows.length,
-            data: rows
+            count: pets.length,
+            data: pets
         });
 
     } catch (error) {
@@ -433,6 +487,8 @@ app.post("/api/pets/:petId/action", async (req, res) => {
                 up.exp,
                 up.hunger,
                 up.affection,
+                TIMESTAMPDIFF(HOUR, up.status_updated_at, NOW()) AS elapsed_hours,
+                TIMESTAMPDIFF(SECOND, up.last_played_at, NOW()) AS seconds_since_play,
                 ps.species_name,
                 ps.growth_stage
              FROM UserPets up
@@ -455,6 +511,32 @@ app.post("/api/pets/:petId/action", async (req, res) => {
         }
 
         const pet = pets[0];
+
+        // 지난 시간을 반영한 현재 상태
+        const status = getCurrentStatus(pet);
+
+        // 놀아주기 제한 확인
+        if (actionType === "play") {
+            const cooldown = getPlayCooldown(pet);
+            let blockedMessage = null;
+
+            if (status.hunger >= PLAY_HUNGER_LIMIT) {
+                blockedMessage = "배고파서 놀 수 없어요! 먼저 밥을 주세요. 🍓";
+            } else if (cooldown > 0) {
+                blockedMessage =
+                    `지금은 쉬고 있어요! ${Math.ceil(cooldown / 60)}분 뒤에 놀아 주세요.`;
+            }
+
+            if (blockedMessage) {
+                await connection.rollback();
+                transactionStarted = false;
+
+                return res.status(409).json({
+                    success: false,
+                    message: blockedMessage
+                });
+            }
+        }
 
         // 사용자 코인 조회 및 잠금
         const [users] = await connection.query(
@@ -501,8 +583,7 @@ app.post("/api/pets/:petId/action", async (req, res) => {
         }
 
         // 펫 상태 변경
-        let hunger = Number(pet.hunger);
-        let affection = Number(pet.affection);
+        let { hunger, affection } = status;
 
         if (actionType === "feed") {
             hunger = Math.max(0, hunger - 20);
@@ -515,14 +596,25 @@ app.post("/api/pets/:petId/action", async (req, res) => {
         const level = Math.floor(exp / EXP_PER_LEVEL) + 1;
 
         // 펫 상태 저장
+        // 기준 시각은 반영한 시간만큼만 옮겨 1시간 미만의 나머지를 유지
         await connection.query(
             `UPDATE UserPets
              SET hunger = ?,
                  affection = ?,
                  exp = ?,
-                 level = ?
+                 level = ?,
+                 status_updated_at = DATE_ADD(status_updated_at, INTERVAL ? HOUR),
+                 last_played_at = IF(?, NOW(), last_played_at)
              WHERE pet_id = ?`,
-            [hunger, affection, exp, level, petId]
+            [
+                hunger,
+                affection,
+                exp,
+                level,
+                status.hours,
+                actionType === "play",
+                petId
+            ]
         );
 
         // 행동 기록 저장
@@ -822,6 +914,15 @@ app.delete("/api/pets/:petId", async (req, res) => {
 // =========================================
 // 12. 서버 실행
 // =========================================
+
+// DB와 테이블이 없으면 먼저 생성
+try {
+    await initDatabase(USER_ID);
+} catch (error) {
+    console.error("DB 준비 실패:", error.message || error.code);
+    console.error("MySQL이 켜져 있는지, .env의 접속 정보가 맞는지 확인해 주세요.");
+    process.exit(1);
+}
 
 app.listen(PORT, () => {
     console.log(`PIXEL PETS 서버 실행: http://localhost:${PORT}`);
