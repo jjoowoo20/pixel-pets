@@ -163,7 +163,7 @@ button:focus-visible {
 
 .pet-list {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(max(180px, 28%), 1fr));
     gap: 18px;
 }
 

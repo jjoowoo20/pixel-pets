@@ -102,30 +102,48 @@ const addedColumns = [
     ["last_played_at", "TIMESTAMP NULL"]
 ];
 
-// [species_id, 이름, 이미지, 성장 단계]
+// [이름, 이미지, 성장 단계]
 const species = [
-    [1, "딸기알", "/images/strawberry_egg.png", 0],
-    [2, "푸딩알", "/images/pudding_egg.png", 0],
-    [3, "말차알", "/images/matcha_egg.png", 0],
-    [4, "딸기젤리", "/images/strawberry_jelly.png", 1],
-    [5, "푸딩이", "/images/pudding.png", 1],
-    [6, "말차떡", "/images/matcha_ricecake.png", 1],
-    [7, "딸기크림", "/images/strawberry_cream.png", 2],
-    [8, "카라멜푸딩", "/images/caramel_pudding.png", 2],
-    [9, "말차크림떡", "/images/matcha_cream_ricecake.png", 2],
-    [10, "딸기케이크고양이", "/images/strawberry_cake_cat.png", 3],
-    [11, "푸딩킹", "/images/pudding_king.png", 3],
-    [12, "말차요정", "/images/matcha_fairy.png", 3]
+    ["딸기알", "/images/strawberry_egg.png", 0],
+    ["푸딩알", "/images/pudding_egg.png", 0],
+    ["말차알", "/images/matcha_egg.png", 0],
+    ["딸기젤리", "/images/strawberry_jelly.png", 1],
+    ["푸딩이", "/images/pudding.png", 1],
+    ["말차떡", "/images/matcha_ricecake.png", 1],
+    ["딸기크림", "/images/strawberry_cream.png", 2],
+    ["카라멜푸딩", "/images/caramel_pudding.png", 2],
+    ["말차크림떡", "/images/matcha_cream_ricecake.png", 2],
+    ["딸기케이크고양이", "/images/strawberry_cake_cat.png", 3],
+    ["푸딩킹", "/images/pudding_king.png", 3],
+    ["말차요정", "/images/matcha_fairy.png", 3],
+    ["블루베리알", "/images/blueberry_egg.png", 0],
+    ["민트초코알", "/images/mint_choco_egg.png", 0],
+    ["레몬알", "/images/lemon_egg.png", 0],
+    ["블루베리젤리", "/images/blueberry_jelly.png", 1],
+    ["민트초코냥", "/images/mint_choco.png", 1],
+    ["레몬모찌", "/images/lemon_mochi.png", 1],
+    ["블루베리크림", "/images/blueberry_cream.png", 2],
+    ["민트초코크림", "/images/mint_choco_cream.png", 2],
+    ["레몬크림모찌", "/images/lemon_cream_mochi.png", 2],
+    ["블루베리케이크고양이", "/images/blueberry_cake_cat.png", 3],
+    ["민트초코킹", "/images/mint_choco_king.png", 3],
+    ["레몬요정", "/images/lemon_fairy.png", 3]
 ];
 
 // [진화 전, 진화 후, 필요 레벨, 필요 친밀도]
 const evolutionRules = [
-    [4, 7, 3, 0],
-    [5, 8, 3, 0],
-    [6, 9, 3, 0],
-    [7, 10, 5, 60],
-    [8, 11, 5, 60],
-    [9, 12, 5, 60]
+    ["딸기젤리", "딸기크림", 3, 0],
+    ["푸딩이", "카라멜푸딩", 3, 0],
+    ["말차떡", "말차크림떡", 3, 0],
+    ["딸기크림", "딸기케이크고양이", 5, 60],
+    ["카라멜푸딩", "푸딩킹", 5, 60],
+    ["말차크림떡", "말차요정", 5, 60],
+    ["블루베리젤리", "블루베리크림", 3, 0],
+    ["민트초코냥", "민트초코크림", 3, 0],
+    ["레몬모찌", "레몬크림모찌", 3, 0],
+    ["블루베리크림", "블루베리케이크고양이", 5, 60],
+    ["민트초코크림", "민트초코킹", 5, 60],
+    ["레몬크림모찌", "레몬요정", 5, 60]
 ];
 
 
@@ -167,9 +185,56 @@ async function createDatabase() {
 }
 
 
-async function isEmpty(table) {
-    const [rows] = await pool.query("SELECT 1 FROM ?? LIMIT 1", [table]);
-    return rows.length === 0;
+// 아직 없는 펫 종류와 그 펫의 진화 조건만 추가
+async function addNewSpecies() {
+    const connection = await pool.getConnection();
+
+    try {
+        await connection.beginTransaction();
+
+        const [existing] = await connection.query(
+            "SELECT species_id, species_name FROM PetSpecies"
+        );
+
+        const idByName = new Map(
+            existing.map(pet => [pet.species_name, pet.species_id])
+        );
+        const added = new Set();
+
+        for (const [name, image, stage] of species) {
+            if (idByName.has(name)) continue;
+
+            const [result] = await connection.query(
+                `INSERT INTO PetSpecies
+                 (species_name, image_path, growth_stage)
+                 VALUES (?, ?, ?)`,
+                [name, image, stage]
+            );
+
+            idByName.set(name, result.insertId);
+            added.add(name);
+        }
+
+        for (const [from, to, level, affection] of evolutionRules) {
+            if (!added.has(from)) continue;
+
+            await connection.query(
+                `INSERT INTO EvolutionRules
+                 (from_species_id, to_species_id, required_level, required_affection)
+                 VALUES (?, ?, ?, ?)`,
+                [idByName.get(from), idByName.get(to), level, affection]
+            );
+        }
+
+        await connection.commit();
+
+    } catch (error) {
+        await connection.rollback();
+        throw error;
+
+    } finally {
+        connection.release();
+    }
 }
 
 
@@ -241,37 +306,6 @@ export default async function initDatabase(hatchTargets) {
         }
     }
 
-    // 펫 종류와 진화 조건은 펫 종류가 하나도 없는 새 DB에만 넣음
-    if (await isEmpty("PetSpecies")) {
-        const connection = await pool.getConnection();
-
-        try {
-            await connection.beginTransaction();
-
-            await connection.query(
-                `INSERT INTO PetSpecies
-                 (species_id, species_name, image_path, growth_stage)
-                 VALUES ?`,
-                [species]
-            );
-
-            await connection.query(
-                `INSERT INTO EvolutionRules
-                 (from_species_id, to_species_id, required_level, required_affection)
-                 VALUES ?`,
-                [evolutionRules]
-            );
-
-            await connection.commit();
-
-        } catch (error) {
-            await connection.rollback();
-            throw error;
-
-        } finally {
-            connection.release();
-        }
-    }
-
+    await addNewSpecies();
     await fillPetDex(hatchTargets);
 }
