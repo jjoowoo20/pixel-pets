@@ -21,6 +21,19 @@ const GAMES = {
     }
 };
 
+const RANKING_SIZE = 10;
+
+// 최고 기록과 랭킹에 넣을 기록
+// 딸기 받기가 30초이던 때의 기록은 지금(20초)보다 유리해서 제외
+const VALID_RECORD = `
+    finished_at IS NOT NULL
+    AND score > 0
+    AND (
+        game_type <> 'berry'
+        OR TIMESTAMPDIFF(SECOND, started_at, finished_at) < 28
+    )
+`;
+
 const router = Router();
 
 
@@ -82,7 +95,7 @@ router.get("/", async (req, res) => {
             `SELECT game_type, difficulty, MAX(score) AS best
              FROM MiniGames
              WHERE user_id = ?
-               AND finished_at IS NOT NULL
+               AND ${VALID_RECORD}
              GROUP BY game_type, difficulty`,
             [req.userId]
         );
@@ -101,6 +114,96 @@ router.get("/", async (req, res) => {
         res.status(500).json({
             success: false,
             message: "미니게임 정보를 불러오지 못했습니다."
+        });
+    }
+});
+
+
+// =========================================
+// 1-1. 랭킹 조회 (사람마다 최고 기록 하나)
+// =========================================
+
+router.get("/ranking", async (req, res) => {
+    try {
+        const { game_type: gameType, difficulty } = req.query;
+        const level = getLevel(gameType, difficulty);
+
+        if (!level) {
+            return res.status(400).json({
+                success: false,
+                message: "게임과 난이도를 선택해 주세요."
+            });
+        }
+
+        // 카드를 다 맞힌 기록은 빨리 끝낸 순서로 비교
+        const [rows] = await pool.query(
+            `WITH records AS (
+                SELECT
+                    user_id,
+                    score,
+                    finished_at,
+                    IF(
+                        game_type = 'memory' AND score = ?,
+                        TIMESTAMPDIFF(SECOND, started_at, finished_at),
+                        NULL
+                    ) AS seconds
+                FROM MiniGames
+                WHERE game_type = ?
+                  AND difficulty = ?
+                  AND ${VALID_RECORD}
+             ),
+             best AS (
+                SELECT
+                    records.*,
+                    ROW_NUMBER() OVER (
+                        PARTITION BY user_id
+                        ORDER BY score DESC, seconds, finished_at
+                    ) AS record_order
+                FROM records
+             ),
+             ranked AS (
+                SELECT
+                    user_id,
+                    score,
+                    seconds,
+                    finished_at,
+                    RANK() OVER (ORDER BY score DESC, seconds) AS ranking,
+                    ROW_NUMBER() OVER (
+                        ORDER BY score DESC, seconds, finished_at, user_id
+                    ) AS position
+                FROM best
+                WHERE record_order = 1
+             )
+             SELECT
+                r.user_id, u.nickname, r.score, r.seconds,
+                r.ranking, r.position
+             FROM ranked r
+             JOIN Users u
+                ON r.user_id = u.user_id
+             WHERE r.position <= ?
+                OR r.user_id = ?
+             ORDER BY r.position`,
+            [level.maxScore, gameType, difficulty, RANKING_SIZE, req.userId]
+        );
+
+        // 10위 밖이어도 내 기록은 마지막에 함께 보냄
+        res.json({
+            success: true,
+            data: rows.map(row => ({
+                rank: Number(row.ranking),
+                nickname: row.nickname,
+                score: row.score,
+                seconds: row.seconds,
+                isMe: row.user_id === req.userId
+            }))
+        });
+
+    } catch (error) {
+        console.error("랭킹 조회 오류:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "랭킹을 불러오지 못했습니다."
         });
     }
 });

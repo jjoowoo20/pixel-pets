@@ -12,6 +12,8 @@ const gameTime = document.getElementById("gameTime");
 const gameStatusBar = document.getElementById("gameStatusBar");
 const gameHelp = document.getElementById("gameHelp");
 const gameInfo = document.getElementById("gameInfo");
+const rankingLabel = document.getElementById("rankingLabel");
+const rankingList = document.getElementById("rankingList");
 
 const GAME_NAMES = { berry: "딸기 받기", memory: "카드 짝 맞추기" };
 const LEVEL_NAMES = { easy: "쉬움", normal: "보통", hard: "어려움" };
@@ -125,8 +127,74 @@ async function loadGameInfo() {
 }
 
 
+// 선택한 게임과 난이도의 랭킹 조회
+async function loadRanking() {
+    const game = selectedGame;
+    const level = selectedLevel;
+
+    rankingLabel.textContent = `${GAME_NAMES[game]} · ${LEVEL_NAMES[level]}`;
+
+    let rows;
+
+    try {
+        const response = await apiFetch(
+            `/api/minigame/ranking?game_type=${game}&difficulty=${level}`
+        );
+        const result = await response.json();
+
+        if (!response.ok || !result.success) throw new Error();
+
+        rows = result.data.map(createRankingRow);
+
+        if (rows.length === 0) {
+            rows = [createElement(
+                "li", "ranking-empty", "아직 기록이 없어요. 첫 1등이 되어 보세요!"
+            )];
+        }
+
+    } catch {
+        rows = [createElement(
+            "li", "ranking-empty", "랭킹을 불러오지 못했어요."
+        )];
+    }
+
+    // 기다리는 동안 다른 게임이나 난이도를 골랐다면 무시
+    if (game !== selectedGame || level !== selectedLevel) return;
+
+    rankingList.replaceChildren(...rows);
+}
+
+
+function createRankingRow(record) {
+    const medals = { 1: "🥇", 2: "🥈", 3: "🥉" };
+    const row = createElement(
+        "li", `ranking-row ${record.isMe ? "me" : ""}`
+    );
+
+    const score = selectedGame === "berry"
+        ? `${record.score}점`
+        : record.seconds === null
+            ? `${record.score}쌍`
+            : `${record.score}쌍 · ${record.seconds}초`;
+
+    row.append(
+        createElement(
+            "span", "ranking-rank", medals[record.rank] || `${record.rank}위`
+        ),
+        createElement(
+            "span", "ranking-name",
+            record.isMe ? `${record.nickname} (나)` : record.nickname
+        ),
+        createElement("strong", "", score)
+    );
+
+    return row;
+}
+
+
 async function openGameScreen() {
     loadGamePlayer();
+    loadRanking();
     resetGameBoard();
     await loadGameInfo();
 
@@ -157,6 +225,7 @@ gameTabs.addEventListener("click", event => {
 
     selectedGame = button.dataset.game;
     resetGameBoard();
+    loadRanking();
 });
 
 gameLevels.addEventListener("click", event => {
@@ -166,6 +235,7 @@ gameLevels.addEventListener("click", event => {
 
     selectedLevel = button.dataset.level;
     resetGameBoard();
+    loadRanking();
 });
 
 
@@ -265,6 +335,7 @@ async function finishRound(round, score) {
 
         updateCoinDisplay(result.coins);
         loadGameInfo();
+        loadRanking();
 
         let message = `코인 ${result.reward}개를 받았어요!`;
 
