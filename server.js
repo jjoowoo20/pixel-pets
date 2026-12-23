@@ -15,7 +15,8 @@ const filename = fileURLToPath(import.meta.url);
 const dirname = path.dirname(filename);
 
 const app = express();
-const PORT = 3000;
+// .env에 PORT가 없으면 3000번 사용
+const PORT = Number(process.env.PORT || 3000);
 
 app.use(express.json());
 app.use(express.static(path.join(dirname, "public")));

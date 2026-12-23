@@ -91,6 +91,9 @@ DB_PORT=3306
 DB_USER=root
 DB_PASSWORD=your_password
 DB_NAME=pixel_pets
+
+# 3000번 포트를 다른 프로그램이 쓰고 있을 때만 추가
+# PORT=3001
 ```
 
 ### 3. 데이터베이스 준비
@@ -107,7 +110,7 @@ npm start
 npx nodemon server.js
 ```
 
-브라우저에서 **http://localhost:3000** 으로 접속하면 됩니다.
+브라우저에서 **http://localhost:3000** 으로 접속하면 됩니다. `.env`에서 `PORT`를 바꿨다면 그 번호로 접속하세요.
 
 ## 📡 API
 
