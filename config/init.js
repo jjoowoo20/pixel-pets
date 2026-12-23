@@ -74,6 +74,25 @@ const tables = [
         claim_date DATE NOT NULL,
         PRIMARY KEY (user_id, quest_id, claim_date),
         FOREIGN KEY (user_id) REFERENCES Users(user_id)
+    ) DEFAULT CHARSET = utf8mb4`,
+
+    // 로그인 상태
+    `CREATE TABLE IF NOT EXISTS Sessions (
+        token_hash CHAR(64) PRIMARY KEY,
+        user_id    INT NOT NULL,
+        expires_at DATETIME NOT NULL,
+        FOREIGN KEY (user_id) REFERENCES Users(user_id)
+    ) DEFAULT CHARSET = utf8mb4`,
+
+    // 미니게임 기록
+    `CREATE TABLE IF NOT EXISTS MiniGames (
+        game_id     INT PRIMARY KEY AUTO_INCREMENT,
+        user_id     INT NOT NULL,
+        started_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        finished_at TIMESTAMP NULL,
+        score       INT NOT NULL DEFAULT 0,
+        coins       INT NOT NULL DEFAULT 0,
+        FOREIGN KEY (user_id) REFERENCES Users(user_id)
     ) DEFAULT CHARSET = utf8mb4`
 ];
 
@@ -202,7 +221,7 @@ async function fillPetDex(hatchTargets) {
 }
 
 
-export default async function initDatabase(userId, hatchTargets) {
+export default async function initDatabase(hatchTargets) {
     await createDatabase();
 
     for (const sql of tables) {
@@ -252,15 +271,6 @@ export default async function initDatabase(userId, hatchTargets) {
         } finally {
             connection.release();
         }
-    }
-
-    // 로그인 기능이 없어서 기본 사용자 한 명을 사용
-    if (await isEmpty("Users")) {
-        await pool.query(
-            `INSERT INTO Users (user_id, nickname, password_hash)
-             VALUES (?, ?, ?)`,
-            [userId, "player", ""]
-        );
     }
 
     await fillPetDex(hatchTargets);

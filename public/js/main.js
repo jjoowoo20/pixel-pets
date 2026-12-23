@@ -21,6 +21,8 @@ const myPetSection = document.getElementById("myPetSection");
 const adoptNav = document.getElementById("adoptNav");
 const myPetNav = document.getElementById("myPetNav");
 const dexNav = document.getElementById("dexNav");
+const gameNav = document.getElementById("gameNav");
+const gameSection = document.getElementById("gameSection");
 
 // 도감 및 퀘스트 요소
 const dexSection = document.getElementById("dexSection");
@@ -68,6 +70,27 @@ function escapeHTML(value) {
 
 
 // =========================================
+// 2-1. 서버 요청
+// =========================================
+
+function showLoginScreen() {
+    document.body.dataset.auth = "out";
+}
+
+// 로그인이 풀렸으면 로그인 화면으로 이동
+async function apiFetch(url, options) {
+    const response = await window.fetch(url, options);
+
+    if (response.status === 401) {
+        stopGame();
+        showLoginScreen();
+    }
+
+    return response;
+}
+
+
+// =========================================
 // 3. 코인 및 일일 출석 보상
 // =========================================
 
@@ -85,7 +108,7 @@ function updateCoinDisplay(coins) {
 // 현재 코인 조회
 async function loadCoins() {
     try {
-        const response = await fetch("/api/users/coins");
+        const response = await apiFetch("/api/users/coins");
         const result = await response.json();
 
         if (!response.ok || !result.success) {
@@ -219,7 +242,7 @@ async function loadDailyRewardStatus() {
     if (!dailyRewardButton) return;
 
     try {
-        const response = await fetch("/api/users/daily-reward");
+        const response = await apiFetch("/api/users/daily-reward");
         const result = await response.json();
 
         if (!response.ok || !result.success) {
@@ -260,7 +283,7 @@ dailyRewardButton?.addEventListener("click", async () => {
     dailyRewardButton.textContent = "상자 여는 중...";
 
     try {
-        const response = await fetch("/api/users/daily-reward", {
+        const response = await apiFetch("/api/users/daily-reward", {
             method: "POST"
         });
 
@@ -278,7 +301,7 @@ dailyRewardButton?.addEventListener("click", async () => {
         // 오늘 보상을 받은 상태로 변경
         updateDailyRewardButton(true);
 
-        alert(
+        showToast(
             `🎉 출석 보상으로 코인 ${
                 Number(result.reward).toLocaleString("ko-KR")
             }개를 받았어요!`
@@ -287,7 +310,7 @@ dailyRewardButton?.addEventListener("click", async () => {
     } catch (error) {
         console.error("출석 보상 오류:", error);
 
-        alert(error.message || "출석 보상을 받지 못했습니다.");
+        showToast(error.message || "출석 보상을 받지 못했습니다.", "error");
 
         // 실패하면 서버에서 상태 다시 조회
         await loadDailyRewardStatus();
@@ -304,12 +327,25 @@ function showSection(sectionName) {
     const screens = {
         adoption: [adoptionSection, adoptNav],
         myPet: [myPetSection, myPetNav],
-        dex: [dexSection, dexNav]
+        dex: [dexSection, dexNav],
+        game: [gameSection, gameNav]
     };
 
     for (const [name, [section, nav]] of Object.entries(screens)) {
         section.classList.toggle("hidden", name !== sectionName);
         nav.classList.toggle("active", name === sectionName);
+    }
+
+    // 진행 중이던 미니게임 중단
+    stopGame();
+
+    if (sectionName === "game") {
+        openGameScreen();
+    }
+
+    // 키우는 펫 수에 따라 입양 비용이 바뀜
+    if (sectionName === "adoption") {
+        loadPetSpecies();
     }
 
     if (sectionName === "myPet") {
@@ -329,7 +365,7 @@ function showSection(sectionName) {
 
 async function loadDex() {
     try {
-        const response = await fetch("/api/pets/dex");
+        const response = await apiFetch("/api/pets/dex");
         const result = await response.json();
 
         if (!response.ok || !result.success) {
@@ -388,7 +424,7 @@ async function loadDex() {
 
 async function loadQuests() {
     try {
-        const response = await fetch("/api/quests");
+        const response = await apiFetch("/api/quests");
         const result = await response.json();
 
         if (!response.ok || !result.success) {
@@ -449,7 +485,7 @@ questList.addEventListener("click", async event => {
     button.disabled = true;
 
     try {
-        const response = await fetch(
+        const response = await apiFetch(
             `/api/quests/${button.dataset.questId}/claim`,
             { method: "POST" }
         );
@@ -461,11 +497,12 @@ questList.addEventListener("click", async event => {
         }
 
         updateCoinDisplay(result.coins);
+        showToast(`🎉 ${result.message}`);
 
     } catch (error) {
         console.error("퀘스트 보상 오류:", error);
 
-        alert(error.message || "보상을 받지 못했습니다.");
+        showToast(error.message || "보상을 받지 못했습니다.", "error");
     }
 
     await loadQuests();
@@ -478,7 +515,7 @@ questList.addEventListener("click", async event => {
 
 async function loadPetSpecies() {
     try {
-        const response = await fetch("/api/pets/species");
+        const response = await apiFetch("/api/pets/species");
         const result = await response.json();
 
         if (!response.ok || !result.success) {
@@ -491,6 +528,11 @@ async function loadPetSpecies() {
         );
 
         petCount.textContent = `총 ${eggs.length}종`;
+
+        const cost = Number(result.adoption_cost);
+        const adoptLabel = cost > 0
+            ? `만나기 · 🪙 ${cost} 코인`
+            : "만나기 · 무료";
 
         if (eggs.length === 0) {
             petList.innerHTML = `
@@ -528,8 +570,9 @@ async function loadPetSpecies() {
                     type="button"
                     data-species-id="${Number(egg.species_id)}"
                     data-species-name="${escapeHTML(egg.species_name)}"
+                    data-image="${escapeHTML(egg.image_path || "")}"
                 >
-                    만나기
+                    ${adoptLabel}
                 </button>
 
             </article>
@@ -654,7 +697,7 @@ async function loadMyPets() {
     try {
         myPetCount.textContent = "불러오는 중...";
 
-        const response = await fetch("/api/pets/my");
+        const response = await apiFetch("/api/pets/my");
         const result = await response.json();
 
         if (!response.ok || !result.success) {
@@ -728,7 +771,19 @@ async function loadMyPets() {
                 <!-- 펫 정보 -->
                 <div class="my-pet-info">
 
-                    <h3>${escapeHTML(pet.pet_name)}</h3>
+                    <h3>
+                        ${escapeHTML(pet.pet_name)}
+                        ${!deleteMode ? `
+                            <button
+                                class="rename-button"
+                                type="button"
+                                data-pet-id="${Number(pet.pet_id)}"
+                                data-pet-name="${escapeHTML(pet.pet_name)}"
+                                aria-label="${escapeHTML(pet.pet_name)} 이름 바꾸기"
+                                title="이름 바꾸기"
+                            >✏️</button>
+                        ` : ""}
+                    </h3>
 
                     <p class="species-name">
                         ${escapeHTML(pet.species_name)}
@@ -868,7 +923,7 @@ async function togglePetHistory(petId, button) {
     `;
 
     try {
-        const response = await fetch(
+        const response = await apiFetch(
             `/api/pets/${petId}/history`
         );
 
@@ -1028,13 +1083,17 @@ myPetList.addEventListener("change", event => {
 
 deleteSelectedButton.addEventListener("click", async () => {
     if (selectedPetIds.size === 0) {
-        alert("제거할 펫을 선택해 주세요.");
+        showToast("제거할 펫을 선택해 주세요.", "error");
         return;
     }
 
-    const confirmed = confirm(
-        `선택한 ${selectedPetIds.size}마리를 정말 제거할까요?\n삭제한 펫은 복구할 수 없습니다.`
-    );
+    const confirmed = await openDialog({
+        title: `${selectedPetIds.size}마리를 정말 제거할까요?`,
+        message: "제거한 펫은 복구할 수 없어요.",
+        confirmText: "제거",
+        cancelText: "취소",
+        danger: true
+    });
 
     if (!confirmed) return;
 
@@ -1045,7 +1104,7 @@ deleteSelectedButton.addEventListener("click", async () => {
         const petIds = [...selectedPetIds];
 
         for (const petId of petIds) {
-            const response = await fetch(
+            const response = await apiFetch(
                 `/api/pets/${petId}`,
                 { method: "DELETE" }
             );
@@ -1059,7 +1118,7 @@ deleteSelectedButton.addEventListener("click", async () => {
             }
         }
 
-        alert(`${petIds.length}마리의 펫을 제거했습니다.`);
+        showToast(`${petIds.length}마리의 펫을 제거했습니다.`);
 
         deleteMode = false;
         selectedPetIds.clear();
@@ -1073,7 +1132,7 @@ deleteSelectedButton.addEventListener("click", async () => {
     } catch (error) {
         console.error("펫 제거 오류:", error);
 
-        alert(error.message || "펫 제거에 실패했습니다.");
+        showToast(error.message || "펫 제거에 실패했습니다.", "error");
 
         await loadMyPets();
 
@@ -1111,7 +1170,7 @@ async function carePet(petId, actionType, button) {
         );
 
         // 서버에 행동 요청
-        const response = await fetch(
+        const response = await apiFetch(
             `/api/pets/${petId}/action`,
             {
                 method: "POST",
@@ -1144,6 +1203,20 @@ async function carePet(petId, actionType, button) {
         // 퀘스트 진행도 갱신
         loadQuests();
 
+        // 부화나 진화를 했다면 전용 연출 표시
+        if (result.growth_event) {
+            await showGrowth({
+                type: result.growth_event,
+                petName: result.data.pet_name,
+                speciesName: result.data.species_name,
+                oldImage: image.src,
+                newImage: result.data.image_path
+            });
+
+            await loadMyPets();
+            return;
+        }
+
         // 행동 결과 메시지 표시
         const effect = document.createElement("span");
 
@@ -1160,7 +1233,7 @@ async function carePet(petId, actionType, button) {
     } catch (error) {
         console.error("펫 돌보기 오류:", error);
 
-        alert(error.message || "펫 돌보기에 실패했습니다.");
+        showToast(error.message || "펫 돌보기에 실패했습니다.", "error");
 
         // 실패 후에도 최신 코인 확인
         await loadCoins();
@@ -1171,10 +1244,56 @@ async function carePet(petId, actionType, button) {
 
 
 // =========================================
+// 13-1. 펫 이름 바꾸기
+// =========================================
+
+async function renamePet(petId, currentName) {
+    const petName = await askPetName("새 이름을 지어 주세요!", {
+        value: currentName
+    });
+
+    if (petName === null || petName === currentName) return;
+
+    try {
+        const response = await apiFetch(`/api/pets/${petId}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ pet_name: petName })
+        });
+
+        const result = await response.json();
+
+        if (!response.ok || !result.success) {
+            throw new Error(result.message);
+        }
+
+        showToast(result.message);
+        await loadMyPets();
+
+    } catch (error) {
+        console.error("이름 변경 오류:", error);
+
+        showToast(error.message || "이름을 바꾸지 못했습니다.", "error");
+    }
+}
+
+
+// =========================================
 // 14. 내 펫 화면 버튼 처리
 // =========================================
 
 myPetList.addEventListener("click", event => {
+
+    // 이름 바꾸기 버튼
+    const renameButton = event.target.closest(".rename-button");
+
+    if (renameButton) {
+        renamePet(
+            Number(renameButton.dataset.petId),
+            renameButton.dataset.petName
+        );
+        return;
+    }
 
     // 활동 기록 버튼
     const historyButton =
@@ -1222,6 +1341,10 @@ dexNav.addEventListener("click", () => {
     showSection("dex");
 });
 
+gameNav.addEventListener("click", () => {
+    showSection("game");
+});
+
 
 // =========================================
 // 16. 펫 입양
@@ -1236,29 +1359,20 @@ petList.addEventListener("click", async event => {
     const speciesId = Number(button.dataset.speciesId);
     const speciesName = button.dataset.speciesName;
 
-    const petName = prompt(
-        `${speciesName}의 이름을 지어 주세요!`
+    const buttonLabel = button.textContent;
+
+    const petName = await askPetName(
+        `${speciesName}의 이름을 지어 주세요!`,
+        { image: button.dataset.image, confirmText: "입양하기" }
     );
 
     if (petName === null) return;
-
-    const trimmedName = petName.trim();
-
-    if (trimmedName.length === 0) {
-        alert("펫 이름을 입력해 주세요!");
-        return;
-    }
-
-    if (trimmedName.length > 30) {
-        alert("펫 이름은 30자 이내로 입력해 주세요.");
-        return;
-    }
 
     try {
         button.disabled = true;
         button.textContent = "입양 중...";
 
-        const response = await fetch("/api/pets/adopt", {
+        const response = await apiFetch("/api/pets/adopt", {
             method: "POST",
 
             headers: {
@@ -1267,7 +1381,7 @@ petList.addEventListener("click", async event => {
 
             body: JSON.stringify({
                 species_id: speciesId,
-                pet_name: trimmedName
+                pet_name: petName
             })
         });
 
@@ -1279,20 +1393,19 @@ petList.addEventListener("click", async event => {
             );
         }
 
-        alert(
-            `입양 성공!\n\n${result.data.species_name} ${result.data.pet_name}와(과)\n가족이 되었어요!`
-        );
+        updateCoinDisplay(result.coins);
+        showToast(`🎉 ${result.message}`);
 
         showSection("myPet");
 
     } catch (error) {
         console.error("펫 입양 오류:", error);
 
-        alert(error.message || "펫 입양에 실패했습니다.");
+        showToast(error.message || "펫 입양에 실패했습니다.", "error");
 
     } finally {
         button.disabled = false;
-        button.textContent = "만나기";
+        button.textContent = buttonLabel;
     }
 });
 
@@ -1301,7 +1414,9 @@ petList.addEventListener("click", async event => {
 // 17. 처음 실행
 // =========================================
 
-// 알 목록, 코인, 출석 보상 상태 조회
-loadPetSpecies();
-loadCoins();
-loadDailyRewardStatus();
+// 로그인 확인 후 알 목록, 코인, 출석 보상 상태 조회
+function startApp() {
+    loadPetSpecies();
+    loadCoins();
+    loadDailyRewardStatus();
+}

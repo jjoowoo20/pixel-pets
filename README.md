@@ -19,7 +19,8 @@
 
 ## ✨ 주요 기능
 
-- **펫 입양:** 딸기알, 푸딩알, 말차알 중 하나를 골라 이름(1~30자)을 지어 주고 데려옵니다.
+- **회원가입과 로그인:** 닉네임과 비밀번호로 가입하고, 계정마다 펫과 코인을 따로 관리합니다.
+- **펫 입양:** 딸기알, 푸딩알, 말차알 중 하나를 골라 이름(1~30자)을 지어 주고 데려옵니다. 키우는 펫이 없으면 무료, 있으면 50코인이 필요해요. 이름은 나중에 바꿀 수 있습니다.
 - **돌보기**
   - 🍓 **밥 주기:** 젤리코인 10개를 쓰고 배고픔이 20 줄어듭니다.
   - 🎾 **놀아 주기:** 무료이고 애정도가 10 올라갑니다 (최대 100). 한 번 놀면 10분을 쉬어야 하고, 배고픔이 80 이상이면 놀 수 없습니다.
@@ -30,6 +31,7 @@
 - **펫 도감:** 지금까지 만난 펫을 모아 봅니다. 못 만난 펫은 실루엣으로 나오고, 펫을 삭제해도 도감 기록은 남아요.
 - **성장 조건 표시:** 펫마다 부화까지 남은 돌보기 횟수나 다음 진화에 필요한 레벨과 애정도를 보여 줍니다.
 - **일일 퀘스트:** 밥 3번(40코인), 놀기 3번(30코인), 돌보기 8번(50코인)을 채우면 보상을 받습니다. 매일 자정에 초기화돼요.
+- **미니게임 (딸기 받기):** 30초 동안 딸기를 받아 1점에 1코인을 받습니다 (한 판 최대 40코인, 하루 최대 100코인).
 - **일일 출석 상자:** 하루에 한 번 젤리코인 100개를 받고, 다음 상자까지 남은 시간을 보여 줍니다.
 - **활동 기록:** 펫마다 밥 주기, 놀기, 부화, 진화 기록을 최근 50개까지 볼 수 있습니다.
 - **펫 정리:** 여러 마리를 골라 한 번에 삭제할 수 있습니다.
@@ -53,10 +55,17 @@ pixel-pets/
 ├── config/
 │   ├── db.js          # MySQL 커넥션 풀 설정
 │   └── init.js        # DB, 테이블, 기본 데이터 자동 생성
+├── routes/
+│   ├── auth.js        # 회원가입, 로그인, 로그인 확인
+│   └── minigame.js    # 미니게임 시작과 보상
 ├── public/            # 정적 프론트엔드
 │   ├── index.html
 │   ├── css/style.css
-│   ├── js/main.js
+│   ├── js/
+│   │   ├── ui.js      # 팝업, 알림, 진화 연출
+│   │   ├── main.js    # 펫, 도감, 퀘스트 화면
+│   │   ├── game.js    # 미니게임
+│   │   └── auth.js    # 로그인 화면
 │   └── images/        # 펫 픽셀 이미지
 ├── package.json
 └── .env               # DB 접속 정보 (직접 작성)
@@ -86,7 +95,7 @@ DB_NAME=pixel_pets
 
 ### 3. 데이터베이스 준비
 
-MySQL만 켜 두면 됩니다. 서버를 처음 실행할 때 `DB_NAME`의 데이터베이스와 테이블, 펫 종류, 진화 조건, 기본 사용자를 **자동으로 만들어요**. 이미 있는 데이터는 그대로 두고, 없는 테이블과 컬럼만 추가합니다.
+MySQL만 켜 두면 됩니다. 서버를 처음 실행할 때 `DB_NAME`의 데이터베이스와 테이블, 펫 종류, 진화 조건을 **자동으로 만들어요**. 이미 있는 데이터는 그대로 두고, 없는 테이블과 컬럼만 추가합니다.
 
 테이블 구조와 기본 데이터는 `config/init.js`에서 볼 수 있습니다.
 
@@ -106,6 +115,13 @@ npx nodemon server.js
 | --- | --- | --- |
 | GET | `/api/health` | 서버 상태 확인 |
 | GET | `/api/db-check` | DB 연결 확인 |
+| POST | `/api/auth/signup` | 회원가입 `{ nickname, password }` |
+| POST | `/api/auth/login` | 로그인 `{ nickname, password }` |
+| POST | `/api/auth/logout` | 로그아웃 |
+| GET | `/api/auth/me` | 로그인한 사용자 조회 |
+| GET | `/api/minigame` | 미니게임 정보와 오늘 받은 코인 |
+| POST | `/api/minigame/start` | 미니게임 시작 |
+| POST | `/api/minigame/:gameId/finish` | 미니게임 결과 저장과 보상 `{ score }` |
 | GET | `/api/users/coins` | 보유 코인 조회 |
 | GET | `/api/users/daily-reward` | 오늘 출석 보상을 받았는지 조회 |
 | POST | `/api/users/daily-reward` | 출석 보상 받기 (+100 코인) |
@@ -115,11 +131,13 @@ npx nodemon server.js
 | GET | `/api/pets/dex` | 펫 도감 |
 | GET | `/api/pets/my` | 내 펫 목록 |
 | POST | `/api/pets/adopt` | 펫 입양 (알만 가능) `{ species_id, pet_name }` |
+| PATCH | `/api/pets/:petId` | 펫 이름 바꾸기 `{ pet_name }` |
 | POST | `/api/pets/:petId/action` | 돌보기 `{ action_type: "feed" \| "play" }` |
 | GET | `/api/pets/:petId/history` | 활동 기록 (최근 50개) |
 | DELETE | `/api/pets/:petId` | 펫 삭제 |
 
 ## 📝 참고
 
-- 아직 로그인 기능이 없어서 모든 요청은 `user_id = 1` 사용자 기준으로 처리됩니다.
-- 게임 밸런스 값(`FEED_COST`, `DAILY_REWARD`, `EXP_PER_LEVEL`, `HUNGER_PER_HOUR`, `AFFECTION_LOSS_PER_HOUR`, `PLAY_COOLDOWN_SECONDS`, `PLAY_HUNGER_LIMIT`, `DAILY_QUESTS`)은 `server.js` 위쪽에서 바꿀 수 있습니다.
+- `health`, `db-check`, `auth` 외의 API는 로그인해야 쓸 수 있습니다.
+- 로그인 기능 이전에 만든 계정은 비밀번호가 없습니다. **같은 닉네임으로 회원가입**하면 비밀번호가 정해지고 기존 펫과 코인을 이어서 쓸 수 있어요.
+- 게임 밸런스 값(`FEED_COST`, `ADOPTION_COST`, `DAILY_REWARD`, `EXP_PER_LEVEL`, `HUNGER_PER_HOUR`, `AFFECTION_LOSS_PER_HOUR`, `PLAY_COOLDOWN_SECONDS`, `PLAY_HUNGER_LIMIT`, `DAILY_QUESTS`)은 `server.js` 위쪽에서, 미니게임 값은 `routes/minigame.js` 위쪽에서 바꿀 수 있습니다.

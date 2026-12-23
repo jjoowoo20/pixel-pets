@@ -4,6 +4,8 @@ import path from "path";
 import { fileURLToPath } from "url";
 import pool from "./config/db.js";
 import initDatabase from "./config/init.js";
+import authRouter, { requireLogin } from "./routes/auth.js";
+import minigameRouter from "./routes/minigame.js";
 
 // =========================================
 // 1. 서버 기본 설정
@@ -18,10 +20,12 @@ const PORT = 3000;
 app.use(express.json());
 app.use(express.static(path.join(dirname, "public")));
 
-const USER_ID = 1;
 const EXP_PER_LEVEL = 30;
 const FEED_COST = 10;
 const DAILY_REWARD = 100;
+
+// 키우는 펫이 없으면 무료, 있으면 코인 사용
+const ADOPTION_COST = 50;
 
 // 시간에 따른 상태 변화 (1시간마다)
 const HUNGER_PER_HOUR = 5;
@@ -78,16 +82,33 @@ function getPlayCooldown(pet) {
 }
 
 // 만난 펫을 도감에 등록 (이미 있으면 그대로 유지)
-async function addToDex(connection, speciesId) {
+async function addToDex(connection, userId, speciesId) {
     await connection.query(
         `INSERT IGNORE INTO PetDex (user_id, species_id)
          VALUES (?, ?)`,
-        [USER_ID, speciesId]
+        [userId, speciesId]
     );
 }
 
+// 다음 알을 입양하는 데 필요한 코인
+async function getAdoptionCost(connection, userId) {
+    const [rows] = await connection.query(
+        "SELECT COUNT(*) AS pet_count FROM UserPets WHERE user_id = ?",
+        [userId]
+    );
+
+    return Number(rows[0].pet_count) === 0 ? 0 : ADOPTION_COST;
+}
+
+// 펫 이름 앞뒤 공백 제거 후 길이 확인 (올바르지 않으면 null)
+function readPetName(value) {
+    const petName = typeof value === "string" ? value.trim() : "";
+
+    return petName.length >= 1 && petName.length <= 30 ? petName : null;
+}
+
 // 일일 퀘스트 진행 상황 조회
-async function getDailyQuests(connection) {
+async function getDailyQuests(connection, userId) {
     const [actions] = await connection.query(
         `SELECT pa.action_type, COUNT(*) AS action_count
          FROM PetActions pa
@@ -96,7 +117,7 @@ async function getDailyQuests(connection) {
          WHERE up.user_id = ?
            AND pa.created_at >= CURDATE()
          GROUP BY pa.action_type`,
-        [USER_ID]
+        [userId]
     );
 
     const [claims] = await connection.query(
@@ -104,7 +125,7 @@ async function getDailyQuests(connection) {
          FROM QuestClaims
          WHERE user_id = ?
            AND claim_date = CURDATE()`,
-        [USER_ID]
+        [userId]
     );
 
     const claimedIds = new Set(claims.map(claim => claim.quest_id));
@@ -162,6 +183,15 @@ app.get("/api/db-check", async (req, res) => {
 
 
 // =========================================
+// 2-1. 로그인 (아래의 모든 API는 로그인 필요)
+// =========================================
+
+app.use("/api/auth", authRouter);
+app.use("/api", requireLogin);
+app.use("/api/minigame", minigameRouter);
+
+
+// =========================================
 // 3. 사용자 코인 조회
 // =========================================
 
@@ -171,7 +201,7 @@ app.get("/api/users/coins", async (req, res) => {
             `SELECT COALESCE(coins, 0) AS coins
              FROM Users
              WHERE user_id = ?`,
-            [USER_ID]
+            [req.userId]
         );
 
         if (rows.length === 0) {
@@ -209,7 +239,7 @@ app.get("/api/users/daily-reward", async (req, res) => {
                 IF(last_daily_reward = CURDATE(), 1, 0) AS claimed_today
              FROM Users
              WHERE user_id = ?`,
-            [USER_ID]
+            [req.userId]
         );
 
         if (rows.length === 0) {
@@ -260,7 +290,7 @@ app.post("/api/users/daily-reward", async (req, res) => {
              FROM Users
              WHERE user_id = ?
              FOR UPDATE`,
-            [USER_ID]
+            [req.userId]
         );
 
         if (users.length === 0) {
@@ -295,14 +325,14 @@ app.post("/api/users/daily-reward", async (req, res) => {
              SET coins = COALESCE(coins, 0) + ?,
                  last_daily_reward = CURDATE()
              WHERE user_id = ?`,
-            [DAILY_REWARD, USER_ID]
+            [DAILY_REWARD, req.userId]
         );
 
         const [updatedUsers] = await connection.query(
             `SELECT coins
              FROM Users
              WHERE user_id = ?`,
-            [USER_ID]
+            [req.userId]
         );
 
         await connection.commit();
@@ -344,7 +374,7 @@ app.get("/api/quests", async (req, res) => {
     try {
         res.json({
             success: true,
-            data: await getDailyQuests(pool)
+            data: await getDailyQuests(pool, req.userId)
         });
 
     } catch (error) {
@@ -373,10 +403,10 @@ app.post("/api/quests/:questId/claim", async (req, res) => {
              FROM Users
              WHERE user_id = ?
              FOR UPDATE`,
-            [USER_ID]
+            [req.userId]
         );
 
-        const quest = (await getDailyQuests(connection))
+        const quest = (await getDailyQuests(connection, req.userId))
             .find(item => item.id === req.params.questId);
 
         let status = 0;
@@ -406,14 +436,14 @@ app.post("/api/quests/:questId/claim", async (req, res) => {
         await connection.query(
             `INSERT INTO QuestClaims (user_id, quest_id, claim_date)
              VALUES (?, ?, CURDATE())`,
-            [USER_ID, quest.id]
+            [req.userId, quest.id]
         );
 
         await connection.query(
             `UPDATE Users
              SET coins = COALESCE(coins, 0) + ?
              WHERE user_id = ?`,
-            [quest.reward, USER_ID]
+            [quest.reward, req.userId]
         );
 
         await connection.commit();
@@ -463,6 +493,7 @@ app.get("/api/pets/species", async (req, res) => {
 
         res.json({
             success: true,
+            adoption_cost: await getAdoptionCost(pool, req.userId),
             data: rows
         });
 
@@ -495,7 +526,7 @@ app.get("/api/pets/dex", async (req, res) => {
                 ON pd.species_id = ps.species_id
                AND pd.user_id = ?
              ORDER BY ps.growth_stage, ps.species_id`,
-            [USER_ID]
+            [req.userId]
         );
 
         // 아직 만나지 못한 펫은 이름을 숨김
@@ -553,7 +584,7 @@ app.get("/api/pets/my", async (req, res) => {
                 ON up.species_id = ps.species_id
              WHERE up.user_id = ?
              ORDER BY up.pet_id DESC`,
-            [USER_ID]
+            [req.userId]
         );
 
         const [rules] = await pool.query(
@@ -629,11 +660,9 @@ app.post("/api/pets/adopt", async (req, res) => {
     let transactionStarted = false;
 
     try {
-        const speciesId = Number(req.body.species_id);
+        const speciesId = Number(req.body?.species_id);
 
-        const petName = typeof req.body.pet_name === "string"
-            ? req.body.pet_name.trim()
-            : "";
+        const petName = readPetName(req.body?.pet_name);
 
         // 펫 종류 ID 확인
         if (!Number.isInteger(speciesId) || speciesId < 1) {
@@ -644,7 +673,7 @@ app.post("/api/pets/adopt", async (req, res) => {
         }
 
         // 펫 이름 확인
-        if (petName.length < 1 || petName.length > 30) {
+        if (petName === null) {
             return res.status(400).json({
                 success: false,
                 message: "펫 이름은 1~30자로 입력해 주세요."
@@ -678,13 +707,42 @@ app.post("/api/pets/adopt", async (req, res) => {
         await connection.beginTransaction();
         transactionStarted = true;
 
+        // 사용자 정보를 잠가 동시에 여러 번 무료 입양하는 것 방지
+        const [users] = await connection.query(
+            `SELECT COALESCE(coins, 0) AS coins
+             FROM Users
+             WHERE user_id = ?
+             FOR UPDATE`,
+            [req.userId]
+        );
+
+        const cost = await getAdoptionCost(connection, req.userId);
+        const coins = Number(users[0].coins);
+
+        if (coins < cost) {
+            await connection.rollback();
+            transactionStarted = false;
+
+            return res.status(400).json({
+                success: false,
+                message: `입양하려면 코인 ${cost}개가 필요해요! 🪙`
+            });
+        }
+
+        await connection.query(
+            `UPDATE Users
+             SET coins = COALESCE(coins, 0) - ?
+             WHERE user_id = ?`,
+            [cost, req.userId]
+        );
+
         const [result] = await connection.query(
             `INSERT INTO UserPets (user_id, species_id, pet_name)
              VALUES (?, ?, ?)`,
-            [USER_ID, speciesId, petName]
+            [req.userId, speciesId, petName]
         );
 
-        await addToDex(connection, speciesId);
+        await addToDex(connection, req.userId, speciesId);
 
         await connection.commit();
         transactionStarted = false;
@@ -692,9 +750,10 @@ app.post("/api/pets/adopt", async (req, res) => {
         res.status(201).json({
             success: true,
             message: `${petName}(이)와 가족이 되었어요!`,
+            coins: coins - cost,
             data: {
                 pet_id: result.insertId,
-                user_id: USER_ID,
+                user_id: req.userId,
                 species_id: speciesId,
                 species_name: species[0].species_name,
                 pet_name: petName,
@@ -726,6 +785,61 @@ app.post("/api/pets/adopt", async (req, res) => {
 
 
 // =========================================
+// 8-1. 펫 이름 변경
+// =========================================
+
+app.patch("/api/pets/:petId", async (req, res) => {
+    try {
+        const petId = Number(req.params.petId);
+        const petName = readPetName(req.body?.pet_name);
+
+        if (!Number.isInteger(petId) || petId < 1) {
+            return res.status(400).json({
+                success: false,
+                message: "올바른 펫을 선택해 주세요."
+            });
+        }
+
+        if (petName === null) {
+            return res.status(400).json({
+                success: false,
+                message: "펫 이름은 1~30자로 입력해 주세요."
+            });
+        }
+
+        const [result] = await pool.query(
+            `UPDATE UserPets
+             SET pet_name = ?
+             WHERE pet_id = ?
+               AND user_id = ?`,
+            [petName, petId, req.userId]
+        );
+
+        if (result.affectedRows === 0) {
+            return res.status(404).json({
+                success: false,
+                message: "펫을 찾을 수 없습니다."
+            });
+        }
+
+        res.json({
+            success: true,
+            message: "이름을 바꿨어요!",
+            pet_name: petName
+        });
+
+    } catch (error) {
+        console.error("펫 이름 변경 오류:", error.message);
+
+        res.status(500).json({
+            success: false,
+            message: "이름을 바꾸지 못했습니다."
+        });
+    }
+});
+
+
+// =========================================
 // 9. 펫 돌보기
 // 밥 주기 / 놀아주기
 // =========================================
@@ -736,7 +850,7 @@ app.post("/api/pets/:petId/action", async (req, res) => {
 
     try {
         const petId = Number(req.params.petId);
-        const actionType = req.body.action_type;
+        const actionType = req.body?.action_type;
 
         // 펫 ID 확인
         if (!Number.isInteger(petId) || petId < 1) {
@@ -778,7 +892,7 @@ app.post("/api/pets/:petId/action", async (req, res) => {
              WHERE up.pet_id = ?
                AND up.user_id = ?
              FOR UPDATE`,
-            [petId, USER_ID]
+            [petId, req.userId]
         );
 
         if (pets.length === 0) {
@@ -825,7 +939,7 @@ app.post("/api/pets/:petId/action", async (req, res) => {
              FROM Users
              WHERE user_id = ?
              FOR UPDATE`,
-            [USER_ID]
+            [req.userId]
         );
 
         if (users.length === 0) {
@@ -857,7 +971,7 @@ app.post("/api/pets/:petId/action", async (req, res) => {
                 `UPDATE Users
                  SET coins = coins - ?
                  WHERE user_id = ?`,
-                [FEED_COST, USER_ID]
+                [FEED_COST, req.userId]
             );
 
             coins -= FEED_COST;
@@ -906,6 +1020,9 @@ app.post("/api/pets/:petId/action", async (req, res) => {
             [petId, actionType, 10]
         );
 
+        // 부화("hatch")나 진화("evolve")가 일어났는지 화면에 알려 줌
+        let growthEvent = null;
+
         let message = actionType === "feed"
             ? "맛있게 먹었어요!"
             : "즐겁게 놀았어요!";
@@ -946,8 +1063,9 @@ app.post("/api/pets/:petId/action", async (req, res) => {
                             [currentSpeciesId, petId]
                         );
 
-                        await addToDex(connection, currentSpeciesId);
+                        await addToDex(connection, req.userId, currentSpeciesId);
 
+                        growthEvent = "hatch";
                         message = "축하해요! 알이 부화했어요! 🎉";
 
                         await connection.query(
@@ -989,8 +1107,9 @@ app.post("/api/pets/:petId/action", async (req, res) => {
                     [currentSpeciesId, petId]
                 );
 
-                await addToDex(connection, currentSpeciesId);
+                await addToDex(connection, req.userId, currentSpeciesId);
 
+                growthEvent = "evolve";
                 message = `${evolutionRules[0].species_name}(으)로 진화했어요! ✨`;
 
                 await connection.query(
@@ -1036,6 +1155,7 @@ app.post("/api/pets/:petId/action", async (req, res) => {
         res.json({
             success: true,
             message,
+            growth_event: growthEvent,
             coins,
             data: {
                 ...updatedPets[0],
@@ -1091,7 +1211,7 @@ app.get("/api/pets/:petId/history", async (req, res) => {
                AND up.user_id = ?
              ORDER BY pa.created_at DESC, pa.action_id DESC
              LIMIT 50`,
-            [petId, USER_ID]
+            [petId, req.userId]
         );
 
         res.json({
@@ -1140,7 +1260,7 @@ app.delete("/api/pets/:petId", async (req, res) => {
              FROM UserPets
              WHERE pet_id = ?
                AND user_id = ?`,
-            [petId, USER_ID]
+            [petId, req.userId]
         );
 
         if (pets.length === 0) {
@@ -1165,7 +1285,7 @@ app.delete("/api/pets/:petId", async (req, res) => {
             `DELETE FROM UserPets
              WHERE pet_id = ?
                AND user_id = ?`,
-            [petId, USER_ID]
+            [petId, req.userId]
         );
 
         await connection.commit();
@@ -1202,7 +1322,7 @@ app.delete("/api/pets/:petId", async (req, res) => {
 
 // DB와 테이블이 없으면 먼저 생성
 try {
-    await initDatabase(USER_ID, hatchTargets);
+    await initDatabase(hatchTargets);
 } catch (error) {
     console.error("DB 준비 실패:", error.message || error.code);
     console.error("MySQL이 켜져 있는지, .env의 접속 정보가 맞는지 확인해 주세요.");

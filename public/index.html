@@ -8,10 +8,14 @@
     <title>PIXEL PETS</title>
 
     <link rel="stylesheet" href="/css/style.css">
+    <script src="/js/ui.js" defer></script>
     <script src="/js/main.js" defer></script>
+    <script src="/js/game.js" defer></script>
+    <script src="/js/auth.js" defer></script>
 </head>
 
-<body>
+<!-- data-auth: checking(확인 중) / out(로그인 필요) / in(로그인됨) -->
+<body data-auth="checking">
 
     <!-- =====================================
          1. 상단 헤더 영역
@@ -36,6 +40,10 @@
 
             <button class="nav-button" id="dexNav">
                 도감
+            </button>
+
+            <button class="nav-button" id="gameNav">
+                게임
             </button>
 
         </nav>
@@ -68,6 +76,13 @@
                 aria-live="polite"
             ></span>
 
+            <!-- 로그인한 사용자 -->
+            <span class="user-nickname" id="userNickname"></span>
+
+            <button class="logout-button" id="logoutButton" type="button">
+                로그아웃
+            </button>
+
         </div>
 
     </header>
@@ -77,6 +92,63 @@
          2. 메인 콘텐츠 영역
     ====================================== -->
     <main class="main">
+
+        <!-- =================================
+             2-0. 로그인 / 회원가입 화면
+        ================================== -->
+        <section class="auth-section" id="authSection">
+
+            <form class="pet-section auth-form" id="authForm">
+
+                <div class="auth-pets" aria-hidden="true">
+                    <img src="/images/strawberry_egg.png" alt="">
+                    <img src="/images/pudding_egg.png" alt="">
+                    <img src="/images/matcha_egg.png" alt="">
+                </div>
+
+                <h1 id="authTitle">로그인</h1>
+
+                <label>
+                    닉네임
+                    <input
+                        class="text-input"
+                        id="authNickname"
+                        name="username"
+                        autocomplete="username"
+                        minlength="2"
+                        maxlength="20"
+                        required
+                    >
+                </label>
+
+                <label>
+                    비밀번호 (8자 이상)
+                    <input
+                        class="text-input"
+                        id="authPassword"
+                        name="password"
+                        type="password"
+                        minlength="8"
+                        maxlength="100"
+                        required
+                    >
+                </label>
+
+                <p class="auth-error" id="authError" role="alert"></p>
+
+                <button class="modal-confirm" id="authSubmit" type="submit">
+                    로그인
+                </button>
+
+                <button class="auth-toggle" id="authToggle" type="button">
+                    처음이에요! 회원가입
+                </button>
+
+            </form>
+
+        </section>
+
+        <div id="appContent">
 
 
         <!-- =================================
@@ -323,6 +395,60 @@
 
         </section>
 
+
+        <!-- =================================
+             2-4. 미니게임 화면
+        ================================== -->
+        <section id="gameSection" class="hidden">
+
+            <section class="pet-section game-section">
+
+                <div class="section-heading">
+
+                    <div>
+                        <span class="section-label">
+                            MINI GAME
+                        </span>
+
+                        <h2>딸기 받기</h2>
+                    </div>
+
+                    <button
+                        class="modal-confirm game-start-button"
+                        id="gameStartButton"
+                        type="button"
+                    >
+                        게임 시작
+                    </button>
+
+                </div>
+
+                <div class="game-status">
+                    <span>점수 <strong id="gameScore">0</strong></span>
+                    <span>남은 시간 <strong id="gameTime">30</strong>초</span>
+                </div>
+
+                <canvas
+                    class="game-canvas"
+                    id="gameCanvas"
+                    width="400"
+                    height="440"
+                    aria-label="딸기 받기 게임 화면"
+                ></canvas>
+
+                <p class="game-help">
+                    마우스, 터치, 방향키로 움직여요.<br>
+                    🍓 +1점 · 🌟 +3점 · 🌶️ -2점 · 1점에 1코인 (한 판에 최대 40코인)
+                </p>
+
+                <p class="game-info" id="gameInfo"></p>
+
+            </section>
+
+        </section>
+
+        </div>
+
     </main>
 
     <!-- =====================================
@@ -337,6 +463,9 @@
         </span>
 
     </footer>
+
+    <!-- 짧은 알림이 표시되는 곳 -->
+    <div class="toast-area" id="toastArea" role="status"></div>
 
 </body>
 </html>
