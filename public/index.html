@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/ui.js" defer></script>
     <script src="/js/main.js" defer></script>
+    <script src="/js/shop.js" defer></script>
     <script src="/js/game-berry.js" defer></script>
     <script src="/js/game-memory.js" defer></script>
     <script src="/js/game.js" defer></script>
@@ -42,6 +43,10 @@
 
             <button class="nav-button" id="dexNav">
                 도감
+            </button>
+
+            <button class="nav-button" id="shopNav">
+                상점
             </button>
 
             <button class="nav-button" id="gameNav">
@@ -392,6 +397,46 @@
                 <div class="dex-list" id="dexList">
                     <p class="loading-message">도감을 펼치는 중...</p>
                 </div>
+
+            </section>
+
+        </section>
+
+
+        <!-- =================================
+             2-5. 상점 화면
+        ================================== -->
+        <section id="shopSection" class="hidden">
+
+            <section class="welcome my-pet-welcome">
+
+                <span class="welcome-label">
+                    SWEET SHOP
+                </span>
+
+                <h1>디저트 상점</h1>
+
+                <p>
+                    산 아이템은 내 펫의 🎒 가방에서 사용할 수 있어요.
+                </p>
+
+            </section>
+
+            <section class="pet-section">
+
+                <div class="section-heading">
+                    <h2>간식과 장난감</h2>
+                </div>
+
+                <div class="shop-list" id="shopItems">
+                    <p class="loading-message">상점을 여는 중...</p>
+                </div>
+
+                <div class="section-heading shop-theme-heading">
+                    <h2>카드 꾸미기</h2>
+                </div>
+
+                <div class="shop-list" id="shopThemes"></div>
 
             </section>
 

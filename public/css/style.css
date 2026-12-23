@@ -1778,3 +1778,197 @@ body:not([data-auth="out"]) .auth-section {
 .game-status {
     scroll-margin-top: 16px;
 }
+
+/* =========================================
+   카드 꾸미기 (data-theme은 routes/shop.js의 아이템 id)
+========================================= */
+
+[data-theme="strawberry-milk"] {
+    --card-background: linear-gradient(135deg, #fff3f7, #ffe0ea);
+    --card-border: #f49ab7;
+    --card-image: #ffcfdd;
+}
+
+[data-theme="mint"] {
+    --card-background: linear-gradient(135deg, #f1fdf8, #d9f5ea);
+    --card-border: #7fcfb2;
+    --card-image: #bfeedd;
+}
+
+[data-theme="night"] {
+    --card-background: linear-gradient(135deg, #f3f0fd, #e0e1f9);
+    --card-border: #5b5ea6;
+    --card-image:
+        radial-gradient(circle at 20% 22%, #fff6c4 0 2px, transparent 3px),
+        radial-gradient(circle at 78% 16%, #fff6c4 0 2px, transparent 3px),
+        radial-gradient(circle at 88% 58%, #ffffff 0 1px, transparent 2px),
+        radial-gradient(circle at 12% 68%, #ffffff 0 1px, transparent 2px),
+        linear-gradient(#2e2f66, #6a5cad);
+}
+
+[data-theme="rainbow"] {
+    --card-background: linear-gradient(120deg, #ffecef, #fff7df, #e9faec, #e6f3ff, #f3e9ff);
+    --card-border: #c39be6;
+    --card-image: linear-gradient(120deg, #ffc2cc, #ffe8a6, #bdf0c6, #b8dcff, #dcc0ff);
+}
+
+[data-theme="gold"] {
+    --card-background: linear-gradient(135deg, #fffdf0, #fff0bd);
+    --card-border: #dba62a;
+    --card-image: linear-gradient(135deg, #fff0b8, #ffcf56);
+}
+
+.my-pet-card {
+    background: var(--card-background, #fffafc);
+    border: 2px solid var(--card-border, #f3e7ef);
+}
+
+.my-pet-image {
+    background: var(--card-image, #f8edf6);
+}
+
+/* =========================================
+   상점과 가방
+========================================= */
+
+.shop-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+    gap: 16px;
+}
+
+.shop-theme-heading {
+    margin-top: 45px;
+}
+
+.shop-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 20px 14px;
+    background: #fffafc;
+    border: 1px solid #f3e7ef;
+    border-radius: 22px;
+    text-align: center;
+}
+
+.shop-card h3 {
+    margin: 4px 0 0;
+    font-family: 'Jua', sans-serif;
+    font-size: 18px;
+    font-weight: normal;
+}
+
+.shop-card p {
+    flex: 1;
+    margin: 0;
+    color: #7d7285;
+    font-size: 13px;
+    line-height: 1.5;
+    white-space: pre-line;
+    word-break: keep-all;
+}
+
+.shop-quantity {
+    color: var(--purple);
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.shop-picture {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    width: 74px;
+    height: 74px;
+    background: var(--card-image, #f8edf6);
+    border: 3px solid var(--card-border, transparent);
+    border-radius: 20px;
+    font-size: 36px;
+}
+
+.shop-buy-button {
+    padding: 10px 14px;
+    background: #ffe5b4;
+    color: #80552c;
+    border: none;
+    border-radius: 14px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+}
+
+.shop-card .shop-buy-button {
+    width: 100%;
+}
+
+.shop-buy-button:hover:not(:disabled) {
+    background: #ffdb9d;
+}
+
+.shop-buy-button:disabled {
+    background: #eee9ed;
+    color: #7d7285;
+    cursor: not-allowed;
+}
+
+.bag-button {
+    margin-top: 12px;
+}
+
+.bag-modal {
+    width: min(420px, 92vw);
+}
+
+.bag-list {
+    display: grid;
+    gap: 10px;
+    max-height: 50vh;
+    overflow-y: auto;
+}
+
+.bag-list h3 {
+    margin: 10px 0 0;
+    font-size: 14px;
+    text-align: left;
+}
+
+.bag-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+}
+
+.bag-row .shop-picture {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    font-size: 24px;
+}
+
+.bag-row .shop-buy-button {
+    flex-shrink: 0;
+}
+
+.bag-text {
+    display: grid;
+    flex: 1;
+    gap: 3px;
+    min-width: 0;
+    font-size: 14px;
+}
+
+.bag-text span {
+    color: #7d7285;
+    font-size: 12px;
+}
+
+@media (max-width: 600px) {
+    .shop-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+    }
+}

@@ -31,6 +31,7 @@
 - **펫 도감:** 지금까지 만난 펫을 모아 봅니다. 못 만난 펫은 실루엣으로 나오고, 펫을 삭제해도 도감 기록은 남아요.
 - **성장 조건 표시:** 펫마다 부화까지 남은 돌보기 횟수나 다음 진화에 필요한 레벨과 애정도를 보여 줍니다.
 - **일일 퀘스트:** 밥 3번(40코인), 놀기 3번(30코인), 돌보기 8번(50코인)을 채우면 보상을 받습니다. 매일 자정에 초기화돼요.
+- **디저트 상점:** 코인으로 간식(배고픔과 애정도 회복), 장난감(놀아주기 쉬는 시간 없애기), 펫 카드 꾸미기 5종을 삽니다. 산 아이템은 펫 카드의 가방에서 써요.
 - **미니게임 2종:** 쉬움, 보통, 어려움 중에 고르고, 어려울수록 코인을 많이 받습니다 (두 게임을 합쳐 하루 최대 150코인).
   - 🍓 **딸기 받기:** 20초 동안 딸기를 받습니다. 어려울수록 빨리 떨어지고 고추가 커져요.
   - 🃏 **카드 짝 맞추기:** 같은 펫 그림을 찾아 뒤집습니다. 어려울수록 카드가 많아져요.
@@ -56,16 +57,19 @@ pixel-pets/
 ├── server.js          # Express 서버 + REST API
 ├── config/
 │   ├── db.js          # MySQL 커넥션 풀 설정
+│   ├── pet-status.js  # 시간에 따른 배고픔, 애정도 계산
 │   └── init.js        # DB, 테이블, 기본 데이터 자동 생성
 ├── routes/
 │   ├── auth.js        # 회원가입, 로그인, 로그인 확인
-│   └── minigame.js    # 미니게임 시작과 보상
+│   ├── minigame.js    # 미니게임 시작과 보상
+│   └── shop.js        # 상점 구매, 아이템 사용, 카드 꾸미기
 ├── public/            # 정적 프론트엔드
 │   ├── index.html
 │   ├── css/style.css
 │   ├── js/
 │   │   ├── ui.js      # 팝업, 알림, 진화 연출
 │   │   ├── main.js    # 펫, 도감, 퀘스트 화면
+│   │   ├── shop.js    # 상점과 가방
 │   │   ├── game.js    # 미니게임 공통 (선택, 시작, 보상)
 │   │   ├── game-berry.js   # 딸기 받기
 │   │   ├── game-memory.js  # 카드 짝 맞추기
@@ -139,6 +143,10 @@ npx nodemon server.js
 | GET | `/api/pets/my` | 내 펫 목록 |
 | POST | `/api/pets/adopt` | 펫 입양 (알만 가능) `{ species_id, pet_name }` |
 | PATCH | `/api/pets/:petId` | 펫 이름 바꾸기 `{ pet_name }` |
+| GET | `/api/shop` | 상점 목록과 가진 개수 |
+| POST | `/api/shop/:itemId/buy` | 아이템 구매 |
+| POST | `/api/pets/:petId/items` | 펫에게 아이템 사용 `{ item_id }` |
+| PATCH | `/api/pets/:petId/theme` | 카드 꾸미기 `{ theme }` (`null`이면 기본) |
 | POST | `/api/pets/:petId/action` | 돌보기 `{ action_type: "feed" \| "play" }` |
 | GET | `/api/pets/:petId/history` | 활동 기록 (최근 50개) |
 | DELETE | `/api/pets/:petId` | 펫 삭제 |
@@ -147,4 +155,4 @@ npx nodemon server.js
 
 - `health`, `db-check`, `auth` 외의 API는 로그인해야 쓸 수 있습니다.
 - 로그인 기능 이전에 만든 계정은 비밀번호가 없습니다. **같은 닉네임으로 회원가입**하면 비밀번호가 정해지고 기존 펫과 코인을 이어서 쓸 수 있어요.
-- 게임 밸런스 값(`FEED_COST`, `ADOPTION_COST`, `DAILY_REWARD`, `EXP_PER_LEVEL`, `HUNGER_PER_HOUR`, `AFFECTION_LOSS_PER_HOUR`, `PLAY_COOLDOWN_SECONDS`, `PLAY_HUNGER_LIMIT`, `DAILY_QUESTS`)은 `server.js` 위쪽에서, 미니게임 값은 `routes/minigame.js` 위쪽에서 바꿀 수 있습니다.
+- 게임 밸런스 값(`FEED_COST`, `ADOPTION_COST`, `DAILY_REWARD`, `EXP_PER_LEVEL`, `DAILY_QUESTS`)은 `server.js` 위쪽에서, 배고픔과 쿨타임 값은 `config/pet-status.js`에서, 상점 가격은 `routes/shop.js`에서, 미니게임 값은 `routes/minigame.js` 위쪽에서 바꿀 수 있습니다.

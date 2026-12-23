@@ -33,6 +33,7 @@ const tables = [
         created_at        TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
         status_updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         last_played_at    TIMESTAMP NULL,
+        card_theme        VARCHAR(30) NULL,
         FOREIGN KEY (user_id)    REFERENCES Users(user_id),
         FOREIGN KEY (species_id) REFERENCES PetSpecies(species_id)
     ) DEFAULT CHARSET = utf8mb4`,
@@ -84,6 +85,15 @@ const tables = [
         FOREIGN KEY (user_id) REFERENCES Users(user_id)
     ) DEFAULT CHARSET = utf8mb4`,
 
+    // 상점에서 산 아이템
+    `CREATE TABLE IF NOT EXISTS UserItems (
+        user_id  INT NOT NULL,
+        item_id  VARCHAR(30) NOT NULL,
+        quantity INT NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+        PRIMARY KEY (user_id, item_id),
+        FOREIGN KEY (user_id) REFERENCES Users(user_id)
+    ) DEFAULT CHARSET = utf8mb4`,
+
     // 미니게임 기록
     `CREATE TABLE IF NOT EXISTS MiniGames (
         game_id     INT PRIMARY KEY AUTO_INCREMENT,
@@ -102,6 +112,7 @@ const tables = [
 const addedColumns = [
     ["UserPets", "status_updated_at", "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"],
     ["UserPets", "last_played_at", "TIMESTAMP NULL"],
+    ["UserPets", "card_theme", "VARCHAR(30) NULL"],
     ["MiniGames", "game_type", "VARCHAR(20) NOT NULL DEFAULT 'berry'"],
     ["MiniGames", "difficulty", "VARCHAR(10) NOT NULL DEFAULT 'normal'"]
 ];

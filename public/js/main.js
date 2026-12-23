@@ -21,6 +21,8 @@ const myPetSection = document.getElementById("myPetSection");
 const adoptNav = document.getElementById("adoptNav");
 const myPetNav = document.getElementById("myPetNav");
 const dexNav = document.getElementById("dexNav");
+const shopNav = document.getElementById("shopNav");
+const shopSection = document.getElementById("shopSection");
 const gameNav = document.getElementById("gameNav");
 const gameSection = document.getElementById("gameSection");
 
@@ -328,6 +330,7 @@ function showSection(sectionName) {
         adoption: [adoptionSection, adoptNav],
         myPet: [myPetSection, myPetNav],
         dex: [dexSection, dexNav],
+        shop: [shopSection, shopNav],
         game: [gameSection, gameNav]
     };
 
@@ -351,6 +354,10 @@ function showSection(sectionName) {
     if (sectionName === "myPet") {
         loadMyPets();
         loadQuests();
+    }
+
+    if (sectionName === "shop") {
+        loadShop();
     }
 
     if (sectionName === "dex") {
@@ -737,6 +744,7 @@ async function loadMyPets() {
             <article
                 class="my-pet-card ${deleteMode ? "delete-mode" : ""}"
                 data-pet-id="${Number(pet.pet_id)}"
+                data-theme="${escapeHTML(pet.card_theme || "")}"
             >
 
                 ${deleteMode ? `
@@ -850,6 +858,16 @@ async function loadMyPets() {
 
                         </div>
 
+                        <!-- 가방 -->
+                        <button
+                            class="history-button bag-button"
+                            type="button"
+                            data-pet-id="${Number(pet.pet_id)}"
+                            data-pet-name="${escapeHTML(pet.pet_name)}"
+                        >
+                            🎒 가방
+                        </button>
+
                         <!-- 활동 기록 -->
                         <div class="history-area">
 
@@ -948,7 +966,9 @@ async function togglePetHistory(petId, button) {
             feed: "🍓 밥 주기",
             play: "💗 놀아주기",
             hatch: "🐣 부화",
-            evolve: "✨ 진화"
+            evolve: "✨ 진화",
+            snack: "🍰 간식 먹기",
+            toy: "🧶 장난감"
         };
 
         historyBox.innerHTML = `
@@ -987,7 +1007,9 @@ async function togglePetHistory(petId, button) {
                                 ${
                                     Number(action.exp_gained) > 0
                                         ? `+${Number(action.exp_gained)} EXP`
-                                        : "성장 기록"
+                                        : ["snack", "toy"].includes(action.action_type)
+                                            ? "아이템"
+                                            : "성장 기록"
                                 }
                             </span>
 
@@ -1295,6 +1317,18 @@ myPetList.addEventListener("click", event => {
         return;
     }
 
+    // 가방 버튼
+    const bagButton = event.target.closest(".bag-button");
+
+    if (bagButton) {
+        openBag(
+            Number(bagButton.dataset.petId),
+            bagButton.dataset.petName,
+            bagButton.closest(".my-pet-card").dataset.theme
+        );
+        return;
+    }
+
     // 활동 기록 버튼
     const historyButton =
         event.target.closest(".history-button");
@@ -1339,6 +1373,10 @@ myPetNav.addEventListener("click", () => {
 
 dexNav.addEventListener("click", () => {
     showSection("dex");
+});
+
+shopNav.addEventListener("click", () => {
+    showSection("shop");
 });
 
 gameNav.addEventListener("click", () => {
