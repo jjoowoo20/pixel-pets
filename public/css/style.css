@@ -1628,3 +1628,153 @@ body:not([data-auth="out"]) .auth-section {
     color: var(--purple);
     font-weight: bold;
 }
+
+/* 게임과 난이도 선택 */
+
+.game-tabs,
+.game-levels {
+    display: grid;
+    grid-auto-columns: 1fr;
+    grid-auto-flow: column;
+    gap: 6px;
+    padding: 6px;
+    background: #f7f1fb;
+    border-radius: 18px;
+}
+
+.game-tabs {
+    margin-bottom: 24px;
+}
+
+.game-levels {
+    max-width: 400px;
+    margin: 0 auto 18px;
+}
+
+.game-tabs button,
+.game-levels button {
+    padding: 11px 8px;
+    background: none;
+    color: #7d7285;
+    border: none;
+    border-radius: 13px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.game-tabs button.active,
+.game-levels button.active {
+    background: var(--white);
+    color: #69559f;
+    font-weight: bold;
+    box-shadow: 0 2px 8px rgba(115, 85, 125, 0.12);
+}
+
+.game-tabs button:disabled,
+.game-levels button:disabled {
+    cursor: not-allowed;
+}
+
+/* 카드 짝 맞추기 */
+
+.memory-board {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    max-width: 440px;
+    margin: 0 auto;
+}
+
+.memory-board[data-level="hard"] {
+    grid-template-columns: repeat(6, 1fr);
+}
+
+.memory-empty {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding: 110px 20px;
+    background: linear-gradient(#fdeef4, #f3ebfb);
+    border-radius: 22px;
+    color: #7d7285;
+}
+
+.memory-card {
+    padding: 0;
+    aspect-ratio: 1;
+    background: none;
+    border: none;
+    cursor: pointer;
+    perspective: 500px;
+}
+
+.memory-card-inner {
+    position: relative;
+    display: block;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+    transition: transform 0.3s ease;
+}
+
+.memory-card.open .memory-card-inner {
+    transform: rotateY(180deg);
+}
+
+.memory-card-back,
+.memory-card-front {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 16px;
+    font-size: 30px;
+    backface-visibility: hidden;
+}
+
+.memory-card-back {
+    background: #b9a3e8;
+    color: white;
+}
+
+.memory-card:hover .memory-card-back {
+    background: #a991dd;
+}
+
+.memory-card-front {
+    background: #fffafc;
+    border: 2px solid #eadcf0;
+    transform: rotateY(180deg);
+}
+
+.memory-card.matched .memory-card-front {
+    background: #fff4d6;
+    border-color: #f3cf85;
+}
+
+.memory-card-front img {
+    width: 88%;
+    height: 88%;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+@media (max-width: 600px) {
+    .memory-board {
+        gap: 7px;
+    }
+
+    .memory-board[data-level="hard"] {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .memory-card-inner {
+        transition: none;
+    }
+}
+
+.game-status {
+    scroll-margin-top: 16px;
+}

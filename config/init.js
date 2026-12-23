@@ -88,6 +88,8 @@ const tables = [
     `CREATE TABLE IF NOT EXISTS MiniGames (
         game_id     INT PRIMARY KEY AUTO_INCREMENT,
         user_id     INT NOT NULL,
+        game_type   VARCHAR(20) NOT NULL DEFAULT 'berry',
+        difficulty  VARCHAR(10) NOT NULL DEFAULT 'normal',
         started_at  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
         finished_at TIMESTAMP NULL,
         score       INT NOT NULL DEFAULT 0,
@@ -98,8 +100,10 @@ const tables = [
 
 // 나중에 추가된 컬럼 (예전에 만든 DB에 없으면 추가)
 const addedColumns = [
-    ["status_updated_at", "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"],
-    ["last_played_at", "TIMESTAMP NULL"]
+    ["UserPets", "status_updated_at", "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP"],
+    ["UserPets", "last_played_at", "TIMESTAMP NULL"],
+    ["MiniGames", "game_type", "VARCHAR(20) NOT NULL DEFAULT 'berry'"],
+    ["MiniGames", "difficulty", "VARCHAR(10) NOT NULL DEFAULT 'normal'"]
 ];
 
 // [이름, 이미지, 성장 단계]
@@ -127,7 +131,19 @@ const species = [
     ["레몬크림모찌", "/images/lemon_cream_mochi.png", 2],
     ["블루베리케이크고양이", "/images/blueberry_cake_cat.png", 3],
     ["민트초코킹", "/images/mint_choco_king.png", 3],
-    ["레몬요정", "/images/lemon_fairy.png", 3]
+    ["레몬요정", "/images/lemon_fairy.png", 3],
+    ["귤알", "/images/tangerine_egg.png", 0],
+    ["쿠키앤크림알", "/images/cookie_egg.png", 0],
+    ["벚꽃알", "/images/sakura_egg.png", 0],
+    ["귤젤리", "/images/tangerine_jelly.png", 1],
+    ["쿠키냥", "/images/cookie_cat.png", 1],
+    ["벚꽃모찌", "/images/sakura_mochi.png", 1],
+    ["귤크림", "/images/tangerine_cream.png", 2],
+    ["쿠키크림", "/images/cookie_cream.png", 2],
+    ["벚꽃크림모찌", "/images/sakura_cream_mochi.png", 2],
+    ["귤케이크고양이", "/images/tangerine_cake_cat.png", 3],
+    ["쿠키킹", "/images/cookie_king.png", 3],
+    ["벚꽃요정", "/images/sakura_fairy.png", 3]
 ];
 
 // [진화 전, 진화 후, 필요 레벨, 필요 친밀도]
@@ -143,7 +159,13 @@ const evolutionRules = [
     ["레몬모찌", "레몬크림모찌", 3, 0],
     ["블루베리크림", "블루베리케이크고양이", 5, 60],
     ["민트초코크림", "민트초코킹", 5, 60],
-    ["레몬크림모찌", "레몬요정", 5, 60]
+    ["레몬크림모찌", "레몬요정", 5, 60],
+    ["귤젤리", "귤크림", 3, 0],
+    ["쿠키냥", "쿠키크림", 3, 0],
+    ["벚꽃모찌", "벚꽃크림모찌", 3, 0],
+    ["귤크림", "귤케이크고양이", 5, 60],
+    ["쿠키크림", "쿠키킹", 5, 60],
+    ["벚꽃크림모찌", "벚꽃요정", 5, 60]
 ];
 
 
@@ -293,15 +315,15 @@ export default async function initDatabase(hatchTargets) {
         await pool.query(sql);
     }
 
-    for (const [column, definition] of addedColumns) {
+    for (const [table, column, definition] of addedColumns) {
         const [found] = await pool.query(
-            "SHOW COLUMNS FROM UserPets WHERE Field = ?",
+            `SHOW COLUMNS FROM ${table} WHERE Field = ?`,
             [column]
         );
 
         if (found.length === 0) {
             await pool.query(
-                `ALTER TABLE UserPets ADD COLUMN ${column} ${definition}`
+                `ALTER TABLE ${table} ADD COLUMN ${column} ${definition}`
             );
         }
     }

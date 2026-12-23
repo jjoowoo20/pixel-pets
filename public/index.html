@@ -10,6 +10,8 @@
     <link rel="stylesheet" href="/css/style.css">
     <script src="/js/ui.js" defer></script>
     <script src="/js/main.js" defer></script>
+    <script src="/js/game-berry.js" defer></script>
+    <script src="/js/game-memory.js" defer></script>
     <script src="/js/game.js" defer></script>
     <script src="/js/auth.js" defer></script>
 </head>
@@ -403,6 +405,12 @@
 
             <section class="pet-section game-section">
 
+                <!-- 게임 선택 -->
+                <div class="game-tabs" id="gameTabs" role="group" aria-label="게임 선택">
+                    <button type="button" data-game="berry">🍓 딸기 받기</button>
+                    <button type="button" data-game="memory">🃏 카드 짝 맞추기</button>
+                </div>
+
                 <div class="section-heading">
 
                     <div>
@@ -410,22 +418,30 @@
                             MINI GAME
                         </span>
 
-                        <h2>딸기 받기</h2>
+                        <h2 id="gameTitle">딸기 받기</h2>
                     </div>
 
                     <button
                         class="modal-confirm game-start-button"
                         id="gameStartButton"
                         type="button"
+                        disabled
                     >
                         게임 시작
                     </button>
 
                 </div>
 
-                <div class="game-status">
-                    <span>점수 <strong id="gameScore">0</strong></span>
-                    <span>남은 시간 <strong id="gameTime">30</strong>초</span>
+                <!-- 난이도 선택 -->
+                <div class="game-levels" id="gameLevels" role="group" aria-label="난이도 선택">
+                    <button type="button" data-level="easy">쉬움</button>
+                    <button type="button" data-level="normal">보통</button>
+                    <button type="button" data-level="hard">어려움</button>
+                </div>
+
+                <div class="game-status" id="gameStatusBar">
+                    <span><span id="gameScoreLabel">점수</span> <strong id="gameScore">0</strong></span>
+                    <span>남은 시간 <strong id="gameTime">20</strong>초</span>
                 </div>
 
                 <canvas
@@ -436,10 +452,10 @@
                     aria-label="딸기 받기 게임 화면"
                 ></canvas>
 
-                <p class="game-help">
-                    마우스, 터치, 방향키로 움직여요.<br>
-                    🍓 +1점 · 🌟 +3점 · 🌶️ -2점 · 1점에 1코인 (한 판에 최대 40코인)
-                </p>
+                <!-- 카드 짝 맞추기 -->
+                <div class="memory-board hidden" id="memoryBoard"></div>
+
+                <p class="game-help" id="gameHelp"></p>
 
                 <p class="game-info" id="gameInfo"></p>
 

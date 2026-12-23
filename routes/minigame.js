@@ -1,13 +1,62 @@
 import { Router } from "express";
 import pool from "../config/db.js";
 
-const GAME_SECONDS = 30;
-const MAX_COINS_PER_GAME = 40;
-const DAILY_COIN_LIMIT = 100;
-const MAX_SCORE = 200;
+// 두 게임을 합쳐 하루에 받을 수 있는 코인
+const DAILY_COIN_LIMIT = 150;
+
+// 어려울수록 코인을 많이 줌
+const GAMES = {
+    // 딸기 받기: 점수 x coinsPerPoint
+    berry: {
+        easy: { seconds: 20, maxScore: 200, coinsPerPoint: 1, maxCoins: 20 },
+        normal: { seconds: 20, maxScore: 200, coinsPerPoint: 1.5, maxCoins: 35 },
+        hard: { seconds: 20, maxScore: 200, coinsPerPoint: 2, maxCoins: 50 }
+    },
+
+    // 카드 짝 맞추기: 다 맞히면 maxCoins, 못 맞히면 맞힌 만큼의 절반
+    memory: {
+        easy: { seconds: 60, maxScore: 6, maxCoins: 15 },
+        normal: { seconds: 60, maxScore: 8, maxCoins: 30 },
+        hard: { seconds: 75, maxScore: 12, maxCoins: 50 }
+    }
+};
 
 const router = Router();
 
+
+function getLevel(gameType, difficulty) {
+    if (
+        !Object.hasOwn(GAMES, String(gameType)) ||
+        !Object.hasOwn(GAMES[gameType], String(difficulty))
+    ) {
+        return null;
+    }
+
+    return GAMES[gameType][difficulty];
+}
+
+function getReward(gameType, level, score) {
+    if (gameType === "memory") {
+        return score === level.maxScore
+            ? level.maxCoins
+            : Math.floor(level.maxCoins * score / level.maxScore / 2);
+    }
+
+    return Math.min(
+        level.maxCoins,
+        Math.floor(score * level.coinsPerPoint)
+    );
+}
+
+// 이 점수를 내는 데 필요한 최소 시간(초)
+function getMinSeconds(gameType, level, score) {
+    // 카드는 다 맞히면 일찍 끝나지만, 한 쌍에 1초는 걸림
+    if (gameType === "memory" && score === level.maxScore) {
+        return level.maxScore;
+    }
+
+    return level.seconds - 2;
+}
 
 // 오늘 미니게임으로 받은 코인
 async function getEarnedToday(connection, userId) {
@@ -29,20 +78,21 @@ async function getEarnedToday(connection, userId) {
 
 router.get("/", async (req, res) => {
     try {
-        const [best] = await pool.query(
-            `SELECT COALESCE(MAX(score), 0) AS best
+        const [bestScores] = await pool.query(
+            `SELECT game_type, difficulty, MAX(score) AS best
              FROM MiniGames
-             WHERE user_id = ?`,
+             WHERE user_id = ?
+               AND finished_at IS NOT NULL
+             GROUP BY game_type, difficulty`,
             [req.userId]
         );
 
         res.json({
             success: true,
-            seconds: GAME_SECONDS,
-            maxCoins: MAX_COINS_PER_GAME,
+            games: GAMES,
             dailyLimit: DAILY_COIN_LIMIT,
             earnedToday: await getEarnedToday(pool, req.userId),
-            bestScore: Number(best[0].best)
+            bestScores
         });
 
     } catch (error) {
@@ -62,9 +112,20 @@ router.get("/", async (req, res) => {
 
 router.post("/start", async (req, res) => {
     try {
+        const gameType = req.body?.game_type;
+        const difficulty = req.body?.difficulty;
+
+        if (!getLevel(gameType, difficulty)) {
+            return res.status(400).json({
+                success: false,
+                message: "게임과 난이도를 선택해 주세요."
+            });
+        }
+
         const [result] = await pool.query(
-            "INSERT INTO MiniGames (user_id) VALUES (?)",
-            [req.userId]
+            `INSERT INTO MiniGames (user_id, game_type, difficulty)
+             VALUES (?, ?, ?)`,
+            [req.userId, gameType, difficulty]
         );
 
         res.status(201).json({ success: true, gameId: result.insertId });
@@ -90,7 +151,7 @@ router.post("/:gameId/finish", async (req, res) => {
 
     if (
         !Number.isInteger(gameId) || gameId < 1 ||
-        !Number.isInteger(score) || score < 0 || score > MAX_SCORE
+        !Number.isInteger(score) || score < 0
     ) {
         return res.status(400).json({
             success: false,
@@ -118,6 +179,8 @@ router.post("/:gameId/finish", async (req, res) => {
 
         const [games] = await connection.query(
             `SELECT
+                game_type,
+                difficulty,
                 finished_at,
                 TIMESTAMPDIFF(SECOND, started_at, NOW()) AS elapsed
              FROM MiniGames
@@ -127,11 +190,16 @@ router.post("/:gameId/finish", async (req, res) => {
             [gameId, req.userId]
         );
 
-        // 없는 게임, 이미 끝난 게임, 제한 시간보다 빨리 끝난 게임은 거절
+        const game = games[0];
+        const level = game && getLevel(game.game_type, game.difficulty);
+
+        // 없는 게임, 이미 끝난 게임, 나올 수 없는 점수나 시간은 거절
         if (
-            games.length === 0 ||
-            games[0].finished_at !== null ||
-            Number(games[0].elapsed) < GAME_SECONDS - 2
+            !level ||
+            game.finished_at !== null ||
+            score > level.maxScore ||
+            Number(game.elapsed) <
+                getMinSeconds(game.game_type, level, score)
         ) {
             await connection.rollback();
             transactionStarted = false;
@@ -143,12 +211,12 @@ router.post("/:gameId/finish", async (req, res) => {
         }
 
         const earnedToday = await getEarnedToday(connection, req.userId);
+        const reward = getReward(game.game_type, level, score);
 
-        const coins = Math.max(0, Math.min(
-            score,
-            MAX_COINS_PER_GAME,
-            DAILY_COIN_LIMIT - earnedToday
-        ));
+        const coins = Math.max(
+            0,
+            Math.min(reward, DAILY_COIN_LIMIT - earnedToday)
+        );
 
         await connection.query(
             `UPDATE MiniGames
@@ -173,6 +241,7 @@ router.post("/:gameId/finish", async (req, res) => {
             success: true,
             score,
             reward: coins,
+            limitReached: coins < reward,
             coins: Number(users[0].coins) + coins
         });
 
