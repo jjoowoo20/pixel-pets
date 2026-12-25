@@ -303,6 +303,7 @@ dailyRewardButton?.addEventListener("click", async () => {
         // 오늘 보상을 받은 상태로 변경
         updateDailyRewardButton(true);
 
+        playSound("coin");
         showToast(
             `🎉 출석 보상으로 코인 ${
                 Number(result.reward).toLocaleString("ko-KR")
@@ -504,6 +505,7 @@ questList.addEventListener("click", async event => {
         }
 
         updateCoinDisplay(result.coins);
+        playSound("coin");
         showToast(`🎉 ${result.message}`);
 
     } catch (error) {
@@ -1239,6 +1241,8 @@ async function carePet(petId, actionType, button) {
             return;
         }
 
+        playSound(actionType);
+
         // 행동 결과 메시지 표시
         const effect = document.createElement("span");
 
@@ -1432,6 +1436,7 @@ petList.addEventListener("click", async event => {
         }
 
         updateCoinDisplay(result.coins);
+        playSound("adopt");
         showToast(`🎉 ${result.message}`);
 
         showSection("myPet");

@@ -11,9 +11,9 @@ const PLAYER_Y = gameCanvas.height - PLAYER_SIZE - 8;
 const PLAYER_SPEED = 380;
 
 const ITEM_TYPES = {
-    strawberry: { icon: "🍓", score: 1 },
-    star: { icon: "🌟", score: 3 },
-    pepper: { icon: "🌶️", score: -2 }
+    strawberry: { icon: "🍓", score: 1, sound: "berry" },
+    star: { icon: "🌟", score: 3, sound: "star" },
+    pepper: { icon: "🌶️", score: -2, sound: "pepper" }
 };
 
 // 어려울수록 전부 빨리 떨어지고, 고추가 커지고 많아짐
@@ -165,6 +165,7 @@ function updateBerryGame(now) {
         if (caught) {
             berryGame.score = Math.max(0, berryGame.score + item.score);
             berryGame.onScore(berryGame.score);
+            playSound(item.sound);
         }
 
         return !caught && item.y < gameCanvas.height + item.size;

@@ -337,6 +337,9 @@ async function finishRound(round, score) {
         loadGameInfo();
         loadRanking();
 
+        // 마지막 카드 소리와 겹치지 않게 조금 뒤에 재생
+        playSound("finish", 0.3);
+
         let message = `코인 ${result.reward}개를 받았어요!`;
 
         if (result.limitReached) {

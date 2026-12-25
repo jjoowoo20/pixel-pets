@@ -199,5 +199,12 @@ function showGrowth({ type, petName, speciesName, oldImage, newImage }) {
         dialog.append(stage, result);
         document.body.appendChild(dialog);
         dialog.showModal();
+
+        // 새 모습이 나타나는 순간(1.4초 뒤)에 맞춰 연주
+        const reducedMotion = window.matchMedia(
+            "(prefers-reduced-motion: reduce)"
+        ).matches;
+
+        playSound("growth", reducedMotion ? 0 : 1.4);
     });
 }

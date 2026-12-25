@@ -2028,3 +2028,20 @@ body:not([data-auth="out"]) .auth-section {
     font-size: 14px;
     text-align: center;
 }
+
+/* 소리 켜기 / 끄기 */
+
+.sound-button {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    background: #f5eff8;
+    border: 1px solid #e8dcef;
+    border-radius: 50%;
+    font-size: 17px;
+    cursor: pointer;
+}
+
+.sound-button:hover {
+    background: #eadff4;
+}

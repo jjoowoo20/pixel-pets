@@ -150,7 +150,10 @@ function openMemoryCard(card) {
     showCard(card, true);
     current.opened.push(card);
 
-    if (current.opened.length < 2) return;
+    if (current.opened.length < 2) {
+        playSound("flip");
+        return;
+    }
 
     const [first, second] = current.opened;
 
@@ -160,6 +163,7 @@ function openMemoryCard(card) {
             item.button.classList.add("matched");
         }
 
+        playSound("match");
         current.opened = [];
         current.matched += 1;
         current.onScore(current.matched);
@@ -169,6 +173,7 @@ function openMemoryCard(card) {
     }
 
     // 틀리면 잠시 보여 주고 다시 덮기
+    playSound("miss");
     current.locked = true;
 
     current.timers.push(setTimeout(() => {

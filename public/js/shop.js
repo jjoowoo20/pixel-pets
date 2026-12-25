@@ -121,6 +121,7 @@ async function buyItem(item, button) {
         }
 
         updateCoinDisplay(result.coins);
+        playSound("coin");
         showToast(`🛍️ ${result.message}`);
         await loadShop();
 
@@ -186,6 +187,7 @@ async function openBag(petId, petName, currentTheme) {
                     throw new Error(result.message);
                 }
 
+                playSound({ snack: "feed", toy: "play", theme: "flip" }[item.type]);
                 showToast(result.message);
                 loadMyPets();
 
