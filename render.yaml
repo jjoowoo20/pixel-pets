@@ -1,0 +1,26 @@
+# Render 배포 설정 (https://render.com/docs/blueprint-spec)
+services:
+  - type: web
+    name: pixel-pets
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DB_SSL
+        value: "true"
+      - key: DB_PORT
+        value: "4000"
+      - key: DB_NAME
+        value: pixel_pets
+      # 아래 세 값은 배포할 때 Render 화면에서 직접 입력 (깃허브에 올리지 않음)
+      - key: DB_HOST
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false

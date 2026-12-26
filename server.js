@@ -24,6 +24,11 @@ const app = express();
 // .env에 PORT가 없으면 3000번 사용
 const PORT = Number(process.env.PORT || 3000);
 
+// 배포 환경에서는 앞단 서버가 알려 주는 HTTPS 여부를 믿고 사용
+if (process.env.NODE_ENV === "production") {
+    app.set("trust proxy", 1);
+}
+
 app.use(express.json());
 app.use(express.static(path.join(dirname, "public")));
 

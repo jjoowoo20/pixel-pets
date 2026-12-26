@@ -8,6 +8,10 @@ const scrypt = promisify(crypto.scrypt);
 const COOKIE_NAME = "pixel_pets_session";
 const SESSION_DAYS = 30;
 
+// 비밀번호를 계속 찍어 보는 것 방지
+const MAX_LOGIN_FAILS = 5;
+const LOGIN_LOCK_MINUTES = 5;
+
 const router = Router();
 
 
@@ -55,7 +59,7 @@ function readToken(req) {
 
 const cookieOptions = { httpOnly: true, sameSite: "lax", path: "/" };
 
-async function startSession(res, userId) {
+async function startSession(req, res, userId) {
     const token = crypto.randomBytes(32).toString("hex");
 
     await pool.query("DELETE FROM Sessions WHERE expires_at <= NOW()");
@@ -68,8 +72,35 @@ async function startSession(res, userId) {
 
     res.cookie(COOKIE_NAME, token, {
         ...cookieOptions,
+        // HTTPS로 접속했을 때는 암호화된 연결로만 쿠키 전송
+        secure: req.secure,
         maxAge: SESSION_DAYS * 24 * 60 * 60 * 1000
     });
+}
+
+// 계정별 로그인 시도 횟수 { count, resetAt }
+const loginAttempts = new Map();
+
+// 시도 횟수를 하나 늘리고, 기다려야 하면 남은 시간(분)을 돌려줌
+// 동시에 여러 번 보내도 막히도록 비밀번호를 확인하기 전에 셈
+function countLoginAttempt(userId) {
+    const now = Date.now();
+    let attempt = loginAttempts.get(userId);
+
+    if (!attempt || attempt.resetAt <= now) {
+        attempt = {
+            count: 0,
+            resetAt: now + LOGIN_LOCK_MINUTES * 60 * 1000
+        };
+        loginAttempts.set(userId, attempt);
+    }
+
+    if (attempt.count >= MAX_LOGIN_FAILS) {
+        return Math.ceil((attempt.resetAt - now) / 60000);
+    }
+
+    attempt.count += 1;
+    return 0;
 }
 
 function readForm(body) {
@@ -195,7 +226,7 @@ router.post("/signup", async (req, res) => {
             userId = result.insertId;
         }
 
-        await startSession(res, userId);
+        await startSession(req, res, userId);
 
         res.status(201).json({ success: true, nickname });
 
@@ -241,6 +272,15 @@ router.post("/login", async (req, res) => {
             });
         }
 
+        const waitMinutes = user ? countLoginAttempt(user.user_id) : 0;
+
+        if (waitMinutes > 0) {
+            return res.status(429).json({
+                success: false,
+                message: `로그인을 너무 많이 시도했어요. ${waitMinutes}분 뒤에 다시 해 주세요.`
+            });
+        }
+
         if (
             !user ||
             password.length > 100 ||
@@ -252,7 +292,8 @@ router.post("/login", async (req, res) => {
             });
         }
 
-        await startSession(res, user.user_id);
+        loginAttempts.delete(user.user_id);
+        await startSession(req, res, user.user_id);
 
         res.json({ success: true, nickname: user.nickname });
 

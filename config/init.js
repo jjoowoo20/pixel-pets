@@ -1,5 +1,5 @@
 import mysql from "mysql2/promise";
-import pool from "./db.js";
+import pool, { connectionOptions } from "./db.js";
 
 // 서버가 켜질 때 필요한 DB, 테이블, 기본 데이터를 준비합니다.
 // 없는 것만 만들고, 이미 있는 데이터는 지우거나 바꾸지 않습니다.
@@ -188,12 +188,7 @@ async function createDatabase() {
         throw new Error(".env 파일에 DB_NAME을 적어 주세요.");
     }
 
-    const connection = await mysql.createConnection({
-        host: process.env.DB_HOST,
-        user: process.env.DB_USER,
-        password: process.env.DB_PASSWORD,
-        port: Number(process.env.DB_PORT || 3306)
-    });
+    const connection = await mysql.createConnection(connectionOptions);
 
     try {
         const [existing] = await connection.query(
